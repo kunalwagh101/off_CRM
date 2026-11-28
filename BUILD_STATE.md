@@ -1,3 +1,7 @@
+## 2026-11-28 — preserve active develop acceptance runs
+
+- Full test runs 46146288060 and 46146552277 were cancelled by newer pushes. Retain the current running develop test workflow when new commits arrive; pending runs can still be coalesced by GitHub. PR workflows retain cancellation. Trade-off: higher CI usage and queued test latency; review after the selected feature programme. No runner, branch or release policy changed. Validate the new workflow on GitHub; no story promotion.
+
 ## 2026-11-28 — S-06.03.04 bounded recovery download
 
 - D-564: enforce the encrypted recovery size ceiling before opening the body, stream into a unique private staging directory, stop at the advertised byte limit, verify SHA-256, fsync and publish using atomic no-overwrite hard link. Isolated local filesystem/streaming tests: RED 4 failed, GREEN 4 passed; five repository cases authored. The destination filesystem must support hard links; operator directory must be isolated from untrusted local writers. No real S3 access or recovery drill, no story promotion.

@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 import httpx
 from playwright.sync_api import expect, sync_playwright
 
+from scripts.qa.audit_failure_evidence import failure_evidence
 from scripts.qa.hosted_tool_browser import child_environment
 from scripts.qa.route_coverage import validate_routes
 
@@ -157,6 +158,12 @@ def main(*, skip_link_only=False):
                         created = client.post("/api/v1/campaigns", json={"name": "Synthetic audit campaign"})
                         assert created.status_code == 201, created.status_code
                         verify_screens(chromium, base, token, skip_link_only=skip_link_only)
+                except Exception:
+                    # The temporary directory disappears on exit. Preserve only
+                    # bounded, structured HTTP failure metadata, not raw logs.
+                    for record in failure_evidence(work / "server.log"):
+                        print("AUDIT HTTP FAILURE " + json.dumps(record), flush=True)
+                    raise
                 finally:
                     if server.poll() is None:
                         server.terminate()

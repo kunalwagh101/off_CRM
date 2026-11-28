@@ -87,6 +87,7 @@ posting screens' work, and the owner asked for Phase 1 and 2.)*
 runners. The per-finding re-check itself is READY.)*
 
 - S-06.02.27 · The audit's live harness runs against `develop`
+  checkpoint: 2026-11-28 D-560 — real Chromium audit CI 46145890226 quality failed on Sales dashboard HTTP 500. Bounded structured HTTP failure diagnostics and focused tests added; API root cause and exact-source replay pending. No status promotion.
 
 *(Filed 2026-09-24 from the review of `S-06.02.24` for `D-146`. Needs its
 work order before it is pulled.)*

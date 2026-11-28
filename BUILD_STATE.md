@@ -1,3 +1,7 @@
+## 2026-11-28 — S-06.02.27 failed Sales audit diagnostics
+
+- D-560: actual CI 46145890226 quality job 140981818014 failed at Sales dashboard HTTP 500 after 18 desktop routes passed. Preserve bounded, structured HTTP failure metadata before the disposable log disappears; never print raw exception messages, query strings, request bodies or locals. Two isolated helper tests passed (initial missing-module RED); full repository replay and Sales root cause are pending. No story promotion or customer deployment.
+
 ## 2026-11-28 — owner-login permission warning
 
 - D-559 / S-06.02.36: existing owner creation refusal incorrectly claimed a local login can administer all workspaces; account-management endpoints require the install API token, whereas local owner login can perform installation-wide owner-only operations. Corrected warning, with regression assertions against the actual HTTP response. Added an existing bootstrapped-owner conflict/restart regression, including changed startup password configuration and the distinct token-only administration boundary. No auth logic, account cardinality, schema, or credentials changed. Prior exact application source CI 46138340887 passed five jobs and real S-06.02.36 HTTP/restart acceptance. New regression execution pending; remains IN_REVIEW.

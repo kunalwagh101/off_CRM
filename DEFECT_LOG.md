@@ -32,6 +32,7 @@ anything) · `process` (the way we work went wrong, not the code).
 
 | ID | Found | Kind | Severity | What went wrong, in one line | Status |
 |---|---|---|---|
+| D-568 | 2026-11-28 | bug | medium | Invalid email-worker summary counts or due timestamps could still report healthy and suppress an operator alert. | OPEN, S-06.02.52: validate the diagnostic summary and return unknown with safe reference; isolated 6 RED / 9 GREEN (3 valid controls), actual owner API regressions authored; full CI and deployment acceptance pending. |
 | D-567 | 2026-11-28 | process | medium | CI cancellation policy change violated the previously accepted runner-budget contract; all four Python/PG jobs failed only that regression and four historical verifier commands failed. | Fixed source · S-06.02.18 · restore cancel-in-progress true without weakening the existing test; full replay pending. |
 | D-566 | 2026-11-28 | bug | high | Storage readiness used the current environment instead of the runtime's actual database, misclassifying opened stores after a configuration change. | OPEN, S-06.03.08: use actual opened hosted-storage state at HTTP boundary; isolated 2 RED / 2 GREEN, two API regressions pending. |
 | D-565 | 2026-11-28 | bug | high | Hosted operational health indexed PostgreSQL dict rows by position, incorrectly reporting routine scheduler inspection failure. | OPEN, S-06.01.05: named total column works for both adapters; isolated 2 RED / 4 GREEN (real SQLite plus PostgreSQL row contract), two actual hosted PostgreSQL API cases pending. |

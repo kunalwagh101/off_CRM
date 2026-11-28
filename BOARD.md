@@ -469,9 +469,6 @@ write the code, then the evidence block.)*
 - S-06.02.21 · Durable customer state and safe recovery (audit WP1)
   work_order: docs/work-orders/S-06.02.21-S-06.02.22-close-out.md
   review: docs/evidence/S-06.02.21-security-review-2026-10-15.md; D-313 RED reproduced and fixed; 3 focused, full SQLite 2754 and PostgreSQL 2774 PASS; independent review, live browser, backup/recovery and original Git-history/CI gates still open
-- S-06.02.22 · A created or selected campaign stays the active workspace
-  work_order: docs/work-orders/S-06.02.21-S-06.02.22-close-out.md
-
 - S-07.01.03 · Meeting transcription with no bot in the call
 - S-06.02.05 · The UI is usable by keyboard and screen reader
 - S-06.02.02 · Every endpoint authorises and validates
@@ -505,6 +502,14 @@ write the code, then the evidence block.)*
   blocked: external — depends on S-01.05.01, which is itself waiting on the Google Cloud project.
 
 ## DONE
+
+- S-06.02.22 · A created or selected campaign stays the active workspace
+  work_order: docs/work-orders/S-06.02.21-S-06.02.22-close-out.md
+  tests: frontend/src/campaignSelection.test.ts, frontend/src/components.test.tsx, tests/test_frontend_routes_exist.py, scripts/qa/a33_campaign_browser.py
+  command: uv run python -m scripts.qa.a33_campaign_browser
+  result: Exact-source GitHub Actions 46138340887 all five jobs passed. Quality job 140958546684 ran 25 campaign-selection unit tests, 254 frontend tests and build; actual Chromium 1280/390 created, selected, reloaded and manually switched campaigns, then exercised 201 persisted campaigns with detail 200/503/404 at both widths (8 scenario passes total). Prior board evidence 76/76 passed. Python 3.10/3.11/3.12 and real PostgreSQL jobs passed. No state migration or application change in this verification. New board replay pending; no hosted/customer release or independent new reviewer claimed.
+  code: frontend/src/campaignSelection.ts, frontend/src/App.tsx
+  commit: 126f67a40d1a55f173b64dfbbea280d86d16253e
 
 - S-06.02.39 · Valid low-bitrate WebM exports pass verification
   work_order: docs/work-orders/S-06.02.39-low-bitrate-export.md

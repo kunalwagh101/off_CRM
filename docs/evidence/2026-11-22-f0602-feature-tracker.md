@@ -40,9 +40,13 @@ S-06.02.39: exact-source GitHub CI 46136308347 (quality job 140952279284) all fi
 
 S-06.02.22: existing A33 desktop/mobile create/select/reload/manual-switch and 25 campaign-selection unit tests passed on 46136308347. Extend the mandatory browser gate to create an actual 201+ campaign inventory and restore an ID from the second API page, then inject a detail 503 and 404 separately to test preservation vs fallback. No application source change; new live test execution pending. Keep IN_REVIEW.
 
+## 2026-11-28 — S-06.02.22 acceptance
+
+S-06.02.22: exact-source GitHub Actions 46138340887 / quality job 140958546684 passed 25 campaign-selection tests, 254 frontend tests, all five jobs and 76/76 prior board commands. Actual desktop and mobile Chromium create/select/Contacts/reload/manual-switch passed; real persisted 201-campaign inventory plus controlled detail HTTP 200, 503, and 404 each passed at both widths. The 503 case preserves stored selection and gates Contacts, the 404 case selects a valid fallback. Repository DONE evidence entered; new 77-command replay pending. Existing source unchanged, no migration; no customer deployment, new independent reviewer or real hosted proof claimed. S-06.02.21 remains unchanged and open.
+
 ## Scope hierarchy
 
-**One feature** F-06.02 with **69 directly contained stories**: 24 DONE, 40 IN_REVIEW, 3 BACKLOG, 1 IN_PROGRESS, 1 BLOCKED, 0 READY. **45 not DONE.** The roadmap does not number complete independent sub-feature/sub-story/task/sub-task trees for every story. The logical sub-feature clusters are: (i) identity, permissions, privacy, secrets; (ii) data safety, idempotency, hosting, scheduler/worker; (iii) AI/model cost, factuality and egress; (iv) media/browser safeguards; (v) operator UI, accessibility and live quality checks. These are labels, **not invented roadmap IDs**.
+**One feature** F-06.02 with **69 directly contained stories**: 25 DONE, 39 IN_REVIEW, 3 BACKLOG, 1 IN_PROGRESS, 1 BLOCKED, 0 READY. **44 not DONE.** The roadmap does not number complete independent sub-feature/sub-story/task/sub-task trees for every story. The logical sub-feature clusters are: (i) identity, permissions, privacy, secrets; (ii) data safety, idempotency, hosting, scheduler/worker; (iii) AI/model cost, factuality and egress; (iv) media/browser safeguards; (v) operator UI, accessibility and live quality checks. These are labels, **not invented roadmap IDs**.
 
 **Owner override (2026-11-24):** Render is excluded for F-06.02. Substitute GitHub-hosted disposable real-app Docker/HTTP, Chromium and PostgreSQL evidence for the Render-specific QA instruction and per-story QA labels below; do not deploy or contact Render. Customer deployment and other external acceptance remain separately unverified. No statuses or acceptance criteria changed by this override.
 
@@ -494,7 +498,7 @@ On `631079d`, [production container run 45434745341](https://github.com/kunalwag
 
 ### S-06.02.22 — A created or selected campaign stays the active workspace
 
-**Status:** IN_REVIEW. **Source:** [backlog](../../PRODUCT_BACKLOG.md), [work order](../../docs/work-orders/S-06.02.21-S-06.02.22-close-out.md).
+**Status:** DONE. **Source:** [backlog](../../PRODUCT_BACKLOG.md), [work order](../../docs/work-orders/S-06.02.21-S-06.02.22-close-out.md).
 
 **Requirement:** A created or selected campaign stays the active workspace.
 
@@ -507,7 +511,7 @@ On `631079d`, [production container run 45434745341](https://github.com/kunalwag
 
 **Named tasks/subtasks:** None separately numbered in this backlog entry; the acceptance cases above are the implementation and testing obligations. Do not invent sub-story/task IDs.
 
-**QA:** All relevant unit, integration, API, negative/security, regression, real UI, disposable runner/local app, logs and recovery checks required. **Release gate:** PENDING full story and upstream verification; do not mark DONE.
+**QA:** All relevant unit, integration, API, negative/security, regression, real UI, disposable runner/local app, logs and recovery checks required. **Release gate:** Repository acceptance: exact-source CI 46138340887 passed all five jobs, 25 selection unit tests and all eight Chromium scenarios on a disposable real application. Prior 76/76 board evidence passed. New 77-command replay pending; hosted release and independent review not claimed.
 
 ### S-06.02.23 — Re-check the 7 September production audit on `develop`
 

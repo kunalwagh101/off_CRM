@@ -1,3 +1,7 @@
+## 2026-11-28 — S-06.02.22 campaign selection acceptance
+
+- S-06.02.22: exact-source GitHub Actions 46138340887 / quality job 140958546684 passed 25 campaign-selection tests, 254 frontend tests, all five jobs and 76/76 prior board commands. Actual desktop and mobile Chromium create/select/Contacts/reload/manual-switch passed; real persisted 201-campaign inventory plus controlled detail HTTP 200, 503, and 404 each passed at both widths. The 503 case preserves stored selection and gates Contacts, the 404 case selects a valid fallback. Repository DONE evidence entered; new 77-command replay pending. Existing source unchanged, no migration; no customer deployment, new independent reviewer or real hosted proof claimed. S-06.02.21 remains unchanged and open.
+
 ## 2026-11-28 — S-06.02.39 acceptance and S-06.02.22 browser coverage
 
 - S-06.02.39: exact-source GitHub CI 46136308347 (quality job 140952279284) all five jobs passed; real A34 export 3781 bytes, 60 independently decoded frames; full frontend 254, Python3.11 3651/150 skipped, real PostgreSQL 3764/107 skipped, 75/75 board commands passed. Upstream S-01.02.01 DONE. Narrow gate rollback documented; no durable schema change. Repository DONE evidence entered; hosted release/live rollback and new board replay not certified.

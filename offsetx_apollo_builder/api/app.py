@@ -1610,9 +1610,10 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             raise HTTPException(
                 status_code=400,
                 detail=(
-                    "A login in workspace 'local' acts as the install owner and "
-                    "can administer all workspaces. Set confirm_install_owner=true "
-                    "only when deliberately creating another install owner."
+                    "A login in workspace 'local' acts as the install owner for "
+                    "owner-only operations across the installation. Workspace account "
+                    "administration still requires the install API token. Set "
+                    "confirm_install_owner=true only when deliberately creating an owner login."
                 ),
             )
         if body.workspace_id != "local" and body.confirm_install_owner:

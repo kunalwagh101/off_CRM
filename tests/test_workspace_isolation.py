@@ -279,7 +279,10 @@ def test_S060236_local_login_requires_explicit_install_owner_confirmation(tmp_pa
     with TestClient(create_app(settings)) as client:
         denied = client.post("/api/v1/workspaces", headers=owner, json=payload)
         assert denied.status_code == 400
-        assert "install owner" in denied.json()["detail"].lower()
+        warning = denied.json()["detail"]
+        assert "install owner" in warning.lower()
+        assert "owner-only operations" in warning
+        assert "account administration still requires the install API token" in warning
         assert all(row["username"] != "second-owner"
                    for row in client.get("/api/v1/workspaces", headers=owner).json()["items"])
 
@@ -314,6 +317,37 @@ def test_S060236_other_workspaces_do_not_silently_accept_owner_confirmation(tmp_
         created = client.post("/api/v1/workspaces", headers=owner, json=payload)
         assert created.status_code == 201
         assert created.json()["install_owner"] is False
+
+
+def test_S060236_existing_bootstrapped_owner_survives_creation_conflict_and_restart(tmp_path):
+    settings = _settings(tmp_path)
+    settings.demo_username = "existing-owner"
+    settings.demo_password = "existing-owner-test-password"
+    owner = {"X-Offsetx-Token": ADMIN_TOKEN}
+    login = {"username": settings.demo_username, "password": settings.demo_password}
+    duplicate = {"username": "new-owner", "workspace_id": "local",
+                 "password": "new-owner-test-password", "confirm_install_owner": True}
+    with TestClient(create_app(settings)) as client:
+        assert client.post("/api/v1/auth/login", json=login).status_code == 200
+        assert client.get("/api/v1/operations/health").status_code == 200
+        assert client.get("/api/v1/workspaces").status_code == 403
+        assert client.post("/api/v1/workspaces", headers=owner, json=duplicate).status_code == 409
+        assert client.get("/api/v1/operations/health").status_code == 200
+        accounts = client.get("/api/v1/workspaces", headers=owner).json()["items"]
+        assert [(row["username"], row["workspace_id"]) for row in accounts] == [
+            ("existing-owner", "local")
+        ]
+
+    # Startup configuration must not replace an existing owner's password.
+    settings.demo_password = "different-bootstrap-test-password"
+    with TestClient(create_app(settings)) as client:
+        assert client.post("/api/v1/auth/login", json=login).status_code == 200
+        assert client.get("/api/v1/operations/health").status_code == 200
+        assert client.get("/api/v1/workspaces").status_code == 403
+        accounts = client.get("/api/v1/workspaces", headers=owner).json()["items"]
+        assert [(row["username"], row["workspace_id"]) for row in accounts] == [
+            ("existing-owner", "local")
+        ]
 
 
 def test_workspace_admin_routes_are_not_available_to_a_workspace_session(tmp_path):

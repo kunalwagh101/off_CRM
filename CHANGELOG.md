@@ -1,3 +1,7 @@
+## 2026-11-28 — clarify owner-login capabilities
+
+- D-559 / S-06.02.36: existing owner creation refusal incorrectly claimed a local login can administer all workspaces; account-management endpoints require the install API token, whereas local owner login can perform installation-wide owner-only operations. Corrected warning, with regression assertions against the actual HTTP response. Added an existing bootstrapped-owner conflict/restart regression, including changed startup password configuration and the distinct token-only administration boundary. No auth logic, account cardinality, schema, or credentials changed. Prior exact application source CI 46138340887 passed five jobs and real S-06.02.36 HTTP/restart acceptance. New regression execution pending; remains IN_REVIEW.
+
 ## 2026-11-28 — campaign selection acceptance
 
 - S-06.02.22: exact-source GitHub Actions 46138340887 / quality job 140958546684 passed 25 campaign-selection tests, 254 frontend tests, all five jobs and 76/76 prior board commands. Actual desktop and mobile Chromium create/select/Contacts/reload/manual-switch passed; real persisted 201-campaign inventory plus controlled detail HTTP 200, 503, and 404 each passed at both widths. The 503 case preserves stored selection and gates Contacts, the 404 case selects a valid fallback. Repository DONE evidence entered; new 77-command replay pending. Existing source unchanged, no migration; no customer deployment, new independent reviewer or real hosted proof claimed. S-06.02.21 remains unchanged and open.

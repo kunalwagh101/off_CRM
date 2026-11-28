@@ -1144,7 +1144,9 @@ class SalesTracker:
         ]
         offers = [lead for lead in shown if lead.get("offer_made")]
         won = [lead for lead in history if lead.get("lead_status") == "won"]
-        won_on_offer = [lead for lead in won if lead.get("offer_made")]
+        # The close-rate numerator must be a subset of the observed offers.
+        # Wins outside attended calls remain in revenue, not this funnel rate.
+        won_on_offer = [lead for lead in offers if lead.get("lead_status") == "won"]
         pipeline_values = [
             float(lead.get("total_deal_value") or 0)
             for lead in history

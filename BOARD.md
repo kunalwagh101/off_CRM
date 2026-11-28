@@ -170,6 +170,7 @@ it waited on finishes — that is a manual step and nobody was doing it.)*
 
 
 - S-06.02.23 · Re-check the 7 September production audit on `develop`
+  checkpoint: 2026-11-28 D-561 — Sales forecast historical close-rate cohort corrected; isolated extracted calculation RED 3 failed/1 passed, GREEN 4 passed; six actual API cases written. Full CI pending. Separate from D-560 dashboard HTTP 500; no status promotion.
   work_order: docs/work-orders/S-06.02.23-audit-recheck.md
   checkpoint: 2026-11-22 A33 source CI 45054567526 on 051541feb1be851714bef0a55519626ed69d1d3f PASS 5/5: real Chromium 1280px and 390px campaign creation/selection/Contacts/reload/manual-switch PASS, frontend 242 PASS, history 72/72 PASS, Python 3.10/3.11/3.12 each 3472 PASS/149 skipped, real PostgreSQL 3583 PASS/107 skipped. Current-source Render build/manual checks BLOCKED by exhausted minutes. S-06.02.23/F-06.02 remain IN_PROGRESS.
   checkpoint: 2026-11-22 A33/D-514: GitHub quality run 45053197067 confirmed RED when script path invocation failed before browser startup (ModuleNotFoundError: scripts). Both GitHub and Render QA invocations changed to `python -m scripts.qa.a33_campaign_browser`, regression test added. No GREEN result yet; parent remains IN_PROGRESS.

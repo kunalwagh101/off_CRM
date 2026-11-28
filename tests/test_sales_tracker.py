@@ -232,3 +232,32 @@ def test_invalid_goal_month_is_rejected(tmp_path: Path, month: str) -> None:
             json={"revenue_goal": 1000, "cash_goal": 0, "currency": "USD"},
         )
         assert response.status_code in {404, 422}
+
+
+@pytest.mark.parametrize("outside_wins", [1, 2, 5])
+@pytest.mark.parametrize("attended_won", [False, True])
+def test_projection_close_rate_uses_only_attended_offers(
+    tmp_path: Path, outside_wins: int, attended_won: bool
+) -> None:
+    """D-561: wins outside the offer cohort cannot inflate its probability."""
+    now = datetime.now(timezone.utc)
+    with TestClient(create_app(_settings(tmp_path))) as client:
+        _create(client, lead_name="Attended offer", meeting_status="show",
+                offer_made=True, lead_status="won" if attended_won else "new",
+                total_deal_value=1000, date_created=now.isoformat())
+        for index in range(outside_wins):
+            _create(client, lead_name=f"Other win {index}", meeting_status="",
+                    offer_made=True, lead_status="won", total_deal_value=1000,
+                    date_created=now.isoformat())
+        response = client.post("/api/v1/sales/projection", json={
+            "forecast_month": now.strftime("%Y-%m"),
+            "meetings_scheduled": 10,
+        })
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["assumptions"]["close_rate"] == (100 if attended_won else 0)
+        assert result["assumption_sources"]["close_rate"] == "historical"
+        assert result["samples"]["offers_made"] == 1
+        assert result["current_revenue"] == 1000 * (outside_wins + int(attended_won))
+        for scenario in result["scenarios"]:
+            assert 0 <= scenario["projected_sales"] <= scenario["projected_offers"]

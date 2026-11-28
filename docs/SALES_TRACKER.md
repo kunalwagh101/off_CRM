@@ -35,7 +35,7 @@ Daily setter activity uses an upsert key of workspace + date + setter. Re-saving
 
 ### Projection
 
-The projection estimates incremental and end-of-month revenue/cash from meetings scheduled × show-up rate × offer rate × close rate × average deal size. It produces worst, expected and best cases. Rates use observed history when available; average deal size can use won history or open pipeline. Any manual override and conservative fallback is labelled in the response and UI.
+The projection estimates incremental and end-of-month revenue/cash from meetings scheduled × show-up rate × offer rate × close rate × average deal size. It produces worst, expected and best cases. Rates use observed history when available; average deal size can use won history or open pipeline. Any manual override and conservative fallback is labelled in the response and UI. The historical close probability uses wins among attended calls with offers, divided by that same offer cohort. Other won deals still count toward actual revenue but cannot inflate the forecast probability.
 
 ## Leak rules
 

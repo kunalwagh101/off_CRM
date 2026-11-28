@@ -1,5 +1,10 @@
 ## 2026-11-28 — clarify owner-login capabilities
 
+## 2026-11-28 — D-561 Sales forecast cohort integrity
+
+- Historical close-rate numerator now counts wins only from attended-call offers, the denominator's cohort. Other wins still contribute to realised revenue. Isolated extracted calculation RED 3 failed/1 passed; GREEN 4 passed. Six real API cases authored. No schema change, no story promotion; repository CI and D-560 dashboard root cause remain pending.
+
+
 ## 2026-11-28 — S-06.02.27 failed Sales audit diagnostics
 
 - D-560: actual CI 46145890226 quality job 140981818014 failed at Sales dashboard HTTP 500 after 18 desktop routes passed. Preserve bounded, structured HTTP failure metadata before the disposable log disappears; never print raw exception messages, query strings, request bodies or locals. Two isolated helper tests passed (initial missing-module RED); full repository replay and Sales root cause are pending. No story promotion or customer deployment.

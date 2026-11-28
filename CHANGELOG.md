@@ -1,5 +1,10 @@
 ## 2026-11-28 — clarify owner-login capabilities
 
+## 2026-11-28 — S-07.01.04 report publication safety
+
+- D-562: private unique staging for HTML/XLSX/PPTX/PDF, permissions before atomic publication, preserve last complete report on failure, remove staging output, and suppress raw Chromium stderr. Actual isolated openpyxl/filesystem reproduction: old predictable staging overwrote an unrelated file (RED); new implementation passed three file/workbook cases (GREEN). Four full-repository regression cases authored, not yet executed. No schema change or story promotion. Run directory owner-control assumption remains; real Chromium and CI pending.
+
+
 ## 2026-11-28 — D-561 Sales forecast cohort integrity
 
 - Historical close-rate numerator now counts wins only from attended-call offers, the denominator's cohort. Other wins still contribute to realised revenue. Isolated extracted calculation RED 3 failed/1 passed; GREEN 4 passed. Six real API cases authored. No schema change, no story promotion; repository CI and D-560 dashboard root cause remain pending.

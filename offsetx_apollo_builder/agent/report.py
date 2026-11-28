@@ -30,11 +30,11 @@ from __future__ import annotations
 
 import html
 import json
-import os
 from pathlib import Path
 from typing import Any, Iterable
 
 from ..browser.trace import Step, Trace
+from .report_output import private_output
 
 REPORT_FILENAME = "report.html"
 
@@ -285,9 +285,6 @@ def render(trace: Trace) -> str:
 def write(trace: Trace) -> Path:
     """Put the report beside the trace it describes, readable only by the owner."""
     path = Path(trace.directory) / REPORT_FILENAME
-    path.write_text(render(trace), encoding="utf-8")
-    try:
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
+    with private_output(path) as temporary:
+        temporary.write_text(render(trace), encoding="utf-8")
     return path

@@ -102,7 +102,7 @@ Artifacts are written beside the run's own trace:
 ```
 
 Where the OS supports POSIX permissions, generated files are set to `0600`
-because they contain harvested values. Nothing is uploaded automatically.
+because they contain harvested values. Nothing is uploaded automatically. HTML, XLSX, PPTX and PDF are rendered inside unique private staging directories beside the final destination; a completed file is made private before atomic publication. A renderer failure preserves the existing artifact and removes partial staging files. This assumes the run directory itself remains under owner control.
 
 ## Failure controls
 

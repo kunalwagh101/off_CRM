@@ -247,3 +247,55 @@ def test_cli_refuses_a_directory_that_is_not_an_agent_run(tmp_path, capsys):
     result = artifact_cli(["--run-dir", str(tmp_path), "--format", "xlsx"])
     assert result == 2
     assert "No agent trace" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX symlink and permission contract")
+@pytest.mark.parametrize("writer,filename", [(write_xlsx, XLSX_FILENAME), (write_pptx, PPTX_FILENAME)])
+def test_artifact_publication_never_follows_old_staging_symlink(tmp_path, writer, filename):
+    trace = _trace(tmp_path)
+    unrelated = tmp_path / "unrelated.txt"
+    unrelated.write_bytes(b"unchanged")
+    output = Path(trace.directory) / filename
+    output.with_name(f".{filename}.tmp").symlink_to(unrelated)
+    assert writer(trace) == output
+    assert unrelated.read_bytes() == b"unchanged"
+    assert output.is_file() and not output.is_symlink()
+    assert output.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX symlink and permission contract")
+def test_html_report_replaces_link_without_overwriting_target(tmp_path):
+    from offsetx_apollo_builder.agent.report import REPORT_FILENAME, write
+
+    trace = _trace(tmp_path)
+    unrelated = tmp_path / "unrelated.txt"
+    unrelated.write_bytes(b"unchanged")
+    path = Path(trace.directory) / REPORT_FILENAME
+    path.symlink_to(unrelated)
+    assert write(trace) == path
+    assert unrelated.read_bytes() == b"unchanged"
+    assert not path.is_symlink()
+    assert "employees" in path.read_text(encoding="utf-8")
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_failed_pdf_render_preserves_previous_report_and_removes_partial_output(monkeypatch, tmp_path):
+    trace = _trace(tmp_path)
+    path = Path(trace.directory) / PDF_FILENAME
+    path.write_bytes(b"%PDF-previous")
+    monkeypatch.setattr("offsetx_apollo_builder.agent.artifacts.find_browser", lambda _: "/fake/chrome")
+    seen = []
+
+    def failed_run(command, **kwargs):
+        staged = Path(next(arg.split("=", 1)[1] for arg in command if arg.startswith("--print-to-pdf=")))
+        seen.append(staged)
+        staged.write_bytes(b"partial")
+        return SimpleNamespace(returncode=1, stderr="private provider token")
+
+    monkeypatch.setattr("offsetx_apollo_builder.agent.artifacts.subprocess.run", failed_run)
+    with pytest.raises(ArtifactError) as error:
+        write_pdf(trace)
+    assert "private provider token" not in str(error.value)
+    assert path.read_bytes() == b"%PDF-previous"
+    assert seen and not seen[0].exists()
+    assert not list(Path(trace.directory).glob(".report-*"))

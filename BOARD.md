@@ -490,6 +490,7 @@ write the code, then the evidence block.)*
 - S-05.01.02 · Extraction packs as declared data
 - S-05.01.01 · A crawler with a frontier, not a loop
 - S-07.01.04 · Reports and artifacts
+  checkpoint: 2026-11-28 D-562 — private atomic report publication and renderer failure cleanup; isolated workbook/filesystem RED 1, GREEN 3; four repository regression cases authored. Full application/browser/production verification pending; remains IN_REVIEW.
 
 ## BLOCKED
 

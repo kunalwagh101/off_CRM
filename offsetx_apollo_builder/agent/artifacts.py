@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import io
 import json
-import os
 import re
 import subprocess
 import tempfile
@@ -34,6 +33,7 @@ from openpyxl import Workbook
 
 from ..browser.session import BrowserUnavailable, find_browser
 from ..browser.trace import Trace
+from .report_output import private_output
 from .report import findings as report_findings
 from .report import write as write_html_report
 
@@ -82,14 +82,6 @@ class Claim:
             ("Captured at", self.captured_at),
             ("Quote", self.quote),
         )
-
-
-def _private(path: Path) -> Path:
-    try:
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
-    return path
 
 
 def _xml(value: object) -> str:
@@ -150,16 +142,9 @@ def claims(trace: Trace) -> list[Claim]:
 
 
 def _atomic_workbook(workbook: Workbook, path: Path) -> Path:
-    temporary = path.with_name(f".{path.name}.tmp")
-    try:
+    with private_output(path) as temporary:
         workbook.save(temporary)
-        os.replace(temporary, path)
-    finally:
-        try:
-            temporary.unlink()
-        except OSError:
-            pass
-    return _private(path)
+    return path
 
 
 def write_xlsx(trace: Trace) -> Path:
@@ -523,29 +508,19 @@ def _pptx_bytes(trace: Trace, items: list[Claim]) -> bytes:
 def write_pptx(trace: Trace) -> Path:
     items = claims(trace)
     path = Path(trace.directory) / PPTX_FILENAME
-    temporary = path.with_name(f".{path.name}.tmp")
-    try:
+    with private_output(path) as temporary:
         temporary.write_bytes(_pptx_bytes(trace, items))
         with zipfile.ZipFile(temporary, "r") as package:
-            bad = package.testzip()
-            if bad:
-                raise ArtifactError(f"The PPTX ZIP is corrupt at {bad}.")
-        os.replace(temporary, path)
-    finally:
-        try:
-            temporary.unlink()
-        except OSError:
-            pass
-    return _private(path)
+            if package.testzip():
+                raise ArtifactError("The PPTX ZIP is corrupt.")
+    return path
 
 
 def write_pdf(trace: Trace, *, browser_path: str = "", timeout_seconds: int = 60) -> Path:
     """Print the existing escaped offline report through installed Chromium."""
-    # Validate provenance before creating/replacing either artifact.
     claims(trace)
     html_path = write_html_report(trace).resolve()
     path = Path(trace.directory) / PDF_FILENAME
-    temporary = path.with_name(f".{path.name}.tmp")
     try:
         executable = find_browser(browser_path)
     except BrowserUnavailable as exc:
@@ -554,12 +529,7 @@ def write_pdf(trace: Trace, *, browser_path: str = "", timeout_seconds: int = 60
             "Install one or pass --browser with its executable path."
         ) from exc
 
-    try:
-        temporary.unlink()
-    except OSError:
-        pass
-
-    with tempfile.TemporaryDirectory(prefix="off-crm-pdf-") as profile:
+    with private_output(path) as temporary, tempfile.TemporaryDirectory(prefix="off-crm-pdf-") as profile:
         command = [
             executable,
             "--headless=new",
@@ -579,25 +549,19 @@ def write_pdf(trace: Trace, *, browser_path: str = "", timeout_seconds: int = 60
             completed = subprocess.run(
                 command,
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
                 text=True,
                 timeout=max(5, int(timeout_seconds)),
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            raise ArtifactError(f"Chromium could not render the PDF: {exc}") from exc
-
-    if completed.returncode != 0 or not temporary.exists():
-        detail = (completed.stderr or "").strip().splitlines()
-        tail = detail[-1] if detail else "no diagnostic output"
-        raise ArtifactError(
-            f"Chromium did not produce the PDF (exit {completed.returncode}): {tail}"
-        )
-    if not temporary.read_bytes().startswith(b"%PDF-"):
-        raise ArtifactError("Chromium produced a file that is not a PDF.")
-
-    os.replace(temporary, path)
-    return _private(path)
+            raise ArtifactError("Chromium could not render the PDF.") from exc
+        if completed.returncode != 0 or not temporary.is_file() or temporary.is_symlink():
+            raise ArtifactError(f"Chromium did not produce the PDF (exit {completed.returncode}).")
+        with temporary.open("rb") as output:
+            if output.read(5) != b"%PDF-":
+                raise ArtifactError("Chromium produced a file that is not a PDF.")
+    return path
 
 
 def write_artifact(

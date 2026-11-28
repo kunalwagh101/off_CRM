@@ -1,3 +1,7 @@
+## 2026-11-28 — worker diagnostic summary integrity
+
+- S-06.02.52 / D-568: worker health now refuses negative, fractional or Boolean counts, inconsistent due count/oldest timestamp and future oldest due times, returning unknown with an error reference while web readiness remains independent. Isolated copied-function test: RED 6 failed/3 passed, GREEN 9 passed; actual owner API regression source 1f16d40, runtime 5d5b54c. Full repository/hosted tests and alert delivery pending; no story promotion. No schema, worker configuration or customer data changed. Rollback: revert the diagnostic validation only.
+
 ## 2026-11-28 — S-06.02.36 repository acceptance and closure
 
 - Exact source 2cb4a35 GitHub Actions 46146882504 all five jobs SUCCESS. Full Python matrix each 3664 passed/150 skipped; real PostgreSQL 3777 passed/107 skipped; prior board evidence 77/77. Actual loopback HTTP owner consent, anonymous/ordinary denial and account survival after separate process restart PASS on both 46146882504 and 46147688785. The creation guard, strict schema, auth store and focused regressions have not changed between the two revisions; the later run had only the unrelated CI cancellation assertion fail in each full Python/PG suite. Restore existing cancellation policy, not the regression test. D-196/D-542/D-559 closed for repository scope. One story moved from IN_REVIEW to DONE; updated board replay pending. No schema migration, live deployment, or independent external penetration certification.

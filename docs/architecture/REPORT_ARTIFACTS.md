@@ -163,3 +163,8 @@ touching the source trace.
 - No cloud publishing or collaborative editing.
 - No AI summarisation in this layer.
 - Artifact generation does not repair a broken trace; it refuses it.
+
+
+## Mandatory acceptance
+
+The quality workflow runs the supported CLI with an actual sandboxed Chromium executable, reads back the PDF using pypdf, checks the XLSX claim hyperlink and PPTX claim provenance, and refuses skipped or failed evidence. No additional AI call or external integration is required. Local executions without the explicit QA browser environment skip this particular test; the CI gate does not allow skips.

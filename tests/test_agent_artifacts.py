@@ -299,3 +299,37 @@ def test_failed_pdf_render_preserves_previous_report_and_removes_partial_output(
     assert path.read_bytes() == b"%PDF-previous"
     assert seen and not seen[0].exists()
     assert not list(Path(trace.directory).glob(".report-*"))
+
+
+@pytest.mark.skipif(not os.getenv("OFF_CRM_QA_CHROMIUM"), reason="requires real sandboxed Chromium QA")
+def test_real_cli_all_artifacts_preserve_claim_and_trace_step(tmp_path):
+    """Run the supported CLI, print a real PDF, and independently read it back."""
+    from pypdf import PdfReader
+
+    browser = os.environ["OFF_CRM_QA_CHROMIUM"]
+    assert Path(browser).is_file(), "The explicit QA Chromium binary must exist"
+    trace = _trace(tmp_path)
+    assert artifact_cli(["--run-dir", str(trace.directory), "--format", "all",
+                         "--browser", browser]) == 0
+
+    workbook = load_workbook(trace.directory / XLSX_FILENAME, data_only=False)
+    try:
+        assert workbook["Findings"]["B2"].value == "42"
+        assert workbook["Findings"]["F2"].value == "step-000001"
+        assert workbook["Findings"]["F2"].hyperlink.target == "#'Trace'!A3"
+    finally:
+        workbook.close()
+    with zipfile.ZipFile(trace.directory / PPTX_FILENAME) as archive:
+        assert archive.testzip() is None
+        claim_slide = archive.read("ppt/slides/slide2.xml").decode()
+        assert "Employees: 42" in claim_slide
+        assert "step-000001" in claim_slide
+    with (trace.directory / PDF_FILENAME).open("rb") as stream:
+        reader = PdfReader(stream)
+        extracted = " ".join(" ".join(page.extract_text().split()) for page in reader.pages)
+        assert "Employees: 42" in extracted
+        assert "step-000001" in extracted
+    if os.name != "nt":
+        for name in (XLSX_FILENAME, PPTX_FILENAME, PDF_FILENAME):
+            assert (trace.directory / name).stat().st_mode & 0o777 == 0o600
+    assert not list(Path(trace.directory).glob(".report-*"))

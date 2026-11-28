@@ -1,5 +1,10 @@
 ## 2026-11-28 — clarify owner-login capabilities
 
+## 2026-11-28 — S-07.01.04 real CLI artifact acceptance
+
+- Added mandatory quality CI check for actual sandboxed Chromium PDF, independent pypdf claim/step extraction, spreadsheet hyperlink, slide provenance, owner permissions and staging cleanup through the supported CLI. Reject skipped tests. Local Chromium headless launch under non-root did not complete within a 10-second sandbox probe; no local real PDF success claimed. Full repository CI pending; story remains IN_REVIEW.
+
+
 ## 2026-11-28 — preserve active develop acceptance runs
 
 - Full test runs 46146288060 and 46146552277 were cancelled by newer pushes. Retain the current running develop test workflow when new commits arrive; pending runs can still be coalesced by GitHub. PR workflows retain cancellation. Trade-off: higher CI usage and queued test latency; review after the selected feature programme. No runner, branch or release policy changed. Validate the new workflow on GitHub; no story promotion.

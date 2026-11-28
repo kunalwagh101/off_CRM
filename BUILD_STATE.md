@@ -1,3 +1,7 @@
+## 2026-11-28 — S-07.01.03 meeting permission and failure integrity
+
+- D-563: require current provider/model enablement before pinning a meeting's saved choice; copy settings rather than mutating them. Store a fixed failure message, mask old raw failure details on reads, and do not downgrade completed chunks. Isolated model selection RED 5 failed/1 passed, GREEN 6; SQLite update RED 3 failed, GREEN 3. Six repository cases authored (four actual service cases plus SQLite/PostgreSQL store cases), not yet executed. Existing raw historical rows are not rewritten; no live audio sent, migration or story promotion.
+
 ## 2026-11-28 — S-07.01.04 report publication safety
 
 - D-562: private unique staging for HTML/XLSX/PPTX/PDF, permissions before atomic publication, preserve last complete report on failure, remove staging output, and suppress raw Chromium stderr. Actual isolated openpyxl/filesystem reproduction: old predictable staging overwrote an unrelated file (RED); new implementation passed three file/workbook cases (GREEN). Four full-repository regression cases authored, not yet executed. No schema change or story promotion. Run directory owner-control assumption remains; real Chromium and CI pending.

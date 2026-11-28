@@ -1,12 +1,13 @@
 """Meeting transcription through the single governed AI egress broker."""
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Callable
 
 from ..ai import DataClass, EgressBroker, EgressRequest
 from ..ai.broker import TranscriptResult
 from ..ai.workspace import WorkspaceAISettingsStore
-from .store import MeetingError, MeetingStore, audio_digest
+from .store import CHUNK_FAILURE_MESSAGE, MeetingStore, audio_digest
 
 MAX_MEETING_CHUNK_BYTES = 8 * 1024 * 1024
 ALLOWED_MEETING_AUDIO_TYPES = frozenset({
@@ -106,10 +107,18 @@ class MeetingTranscriber:
 
         try:
             settings = self.workspaces.egress_settings(workspace_id)
-            settings.enabled_models = {
-                **settings.enabled_models,
-                declared_provider: (declared_model,),
-            }
+            if declared_provider not in settings.enabled_provider_ids:
+                raise MeetingTranscriptionError("The declared transcription provider is no longer enabled")
+            entry = self.workspaces.registry.get(declared_provider)
+            if entry is None:
+                raise MeetingTranscriptionError("The declared transcription provider is unavailable")
+            allowed = settings.enabled_models.get(declared_provider) or (entry.default_model,)
+            if declared_model not in allowed:
+                raise MeetingTranscriptionError("The declared transcription model is no longer enabled")
+            settings = replace(
+                settings,
+                enabled_models={**settings.enabled_models, declared_provider: (declared_model,)},
+            )
             broker = self.broker_factory(workspace_id)
             result: TranscriptResult = broker.call_transcript(
                 EgressRequest(
@@ -154,10 +163,10 @@ class MeetingTranscriber:
                     "log_id": result.log_id,
                 },
             }
-        except Exception as exc:
+        except Exception:
             self.store.fail_chunk(
                 str(chunk["id"]),
                 workspace_id=workspace_id,
-                error=str(exc),
+                error=CHUNK_FAILURE_MESSAGE,
             )
             raise

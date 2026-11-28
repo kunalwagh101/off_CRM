@@ -14,6 +14,9 @@ from ..db.store_connection import StoreConnection
 from ..outreach.models import to_utc_iso
 
 
+CHUNK_FAILURE_MESSAGE = "Transcription failed. Retry this chunk."
+
+
 class MeetingError(ValueError):
     """A meeting or transcript chunk violates the local capture contract."""
 
@@ -178,6 +181,10 @@ class MeetingStore:
                 item["words"] = json.loads(str(item.pop("words_json") or "[]"))
             except json.JSONDecodeError:
                 item["words"] = []
+            # Historical failures may contain raw upstream exceptions. Do not
+            # expose them in a meeting read; new writes use a fixed message.
+            if item.get("error"):
+                item["error"] = CHUNK_FAILURE_MESSAGE
             items.append(item)
         return items
 
@@ -386,10 +393,10 @@ class MeetingStore:
                 """
                 UPDATE meeting_chunks
                 SET status='failed', error=?, updated_at=?
-                WHERE id=? AND workspace_id=?
+                WHERE id=? AND workspace_id=? AND status='processing'
                 """,
                 (
-                    str(error or "")[:1000],
+                    CHUNK_FAILURE_MESSAGE,
                     to_utc_iso(),
                     str(chunk_id),
                     self._workspace(workspace_id),

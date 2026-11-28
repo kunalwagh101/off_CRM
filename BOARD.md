@@ -472,6 +472,7 @@ write the code, then the evidence block.)*
   work_order: docs/work-orders/S-06.02.21-S-06.02.22-close-out.md
   review: docs/evidence/S-06.02.21-security-review-2026-10-15.md; D-313 RED reproduced and fixed; 3 focused, full SQLite 2754 and PostgreSQL 2774 PASS; independent review, live browser, backup/recovery and original Git-history/CI gates still open
 - S-07.01.03 · Meeting transcription with no bot in the call
+  checkpoint: 2026-11-28 D-563 — meeting provider/model revocation and failure-state safety, isolated 8 RED / 9 GREEN; six real service/store cases authored (SQLite/PostgreSQL). No live audio sent or story promotion.
 - S-06.02.05 · The UI is usable by keyboard and screen reader
 - S-06.02.02 · Every endpoint authorises and validates
   checkpoint: 2026-11-28 D-543 — hardened malformed credentials, exact public HTTP method gate, safe bounded wrapped errors and host rejection. Local old comparison TypeError reproduced; API regressions authored, CI pending.

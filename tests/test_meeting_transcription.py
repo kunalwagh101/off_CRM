@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,10 +24,16 @@ TOKEN = "meeting-test-token-" + "m" * 32
 
 
 class _Workspaces:
+    def __init__(self):
+        self.registry = {"whisper": SimpleNamespace(default_model="whisper-1")}
+        self.enabled_provider_ids = ("whisper",)
+        self.enabled_models = {}
+
     def egress_settings(self, workspace_id: str) -> WorkspaceEgressSettings:
         return WorkspaceEgressSettings(
             workspace_id=workspace_id,
-            enabled_provider_ids=("whisper",),
+            enabled_provider_ids=self.enabled_provider_ids,
+            enabled_models=self.enabled_models,
         )
 
 
@@ -344,3 +351,63 @@ def test_chunk_cannot_redirect_audio_to_a_different_provider(tmp_path):
 
     assert broker.calls == []
     assert store.chunks(meeting["id"], workspace_id="alpha") == []
+
+
+
+@pytest.mark.parametrize("revocation", ["provider", "model", "default", "removed_registry"])
+def test_meeting_cannot_restore_revoked_provider_or_model(tmp_path, revocation):
+    store = MeetingStore(tmp_path / "meetings.db")
+    broker = _Broker()
+    workspaces = _Workspaces()
+    service = MeetingTranscriber(store=store, workspaces=workspaces, broker_factory=lambda _: broker)
+    meeting = store.create(workspace_id="alpha", title="Call", provider_id="whisper", model_id="whisper-1")
+    if revocation == "provider":
+        workspaces.enabled_provider_ids = ()
+    elif revocation == "model":
+        workspaces.enabled_models = {"whisper": ("other-model",)}
+    elif revocation == "default":
+        workspaces.registry["whisper"].default_model = "other-model"
+    else:
+        workspaces.registry.clear()
+    with pytest.raises(MeetingTranscriptionError, match="no longer enabled|unavailable"):
+        service.transcribe_chunk(workspace_id="alpha", meeting_id=meeting["id"],
+                                 sequence=0, audio=b"private", media_type="audio/webm")
+    assert broker.calls == []
+    assert store.chunks(meeting["id"], workspace_id="alpha")[0]["status"] == "failed"
+    # A permitted owner change can explicitly re-enable the same model.
+    workspaces.enabled_provider_ids = ("whisper",)
+    workspaces.enabled_models = {"whisper": ("whisper-1", "other-model")}
+    workspaces.registry["whisper"] = SimpleNamespace(default_model="whisper-1")
+    result = service.transcribe_chunk(workspace_id="alpha", meeting_id=meeting["id"],
+                                      sequence=0, audio=b"private", media_type="audio/webm")
+    assert result["cached"] is False
+    assert len(broker.calls) == 1
+    assert workspaces.enabled_models["whisper"] == ("whisper-1", "other-model")
+
+
+@pytest.mark.parametrize("backend", ["sqlite", "postgres"])
+def test_meeting_failure_is_private_and_cannot_downgrade_completed_chunk(tmp_path, request, backend):
+    from offsetx_apollo_builder.meetings.store import CHUNK_FAILURE_MESSAGE, audio_digest
+
+    target = tmp_path / "meetings.db" if backend == "sqlite" else request.getfixturevalue("isolated_postgres_target")
+    store = MeetingStore(target)
+    meeting = store.create(workspace_id="alpha", title="Call")
+    _, chunk = store.claim_chunk(meeting_id=meeting["id"], workspace_id="alpha",
+                                sequence=0, sha256=audio_digest(b"audio"), audio_bytes=5)
+    secret = "private-upstream-exception-with-token"
+    store.fail_chunk(chunk["id"], workspace_id="alpha", error=secret)
+    with store.connection() as conn:
+        persisted = conn.execute("SELECT error FROM meeting_chunks WHERE id=?", (chunk["id"],)).fetchone()
+        assert persisted["error"] == CHUNK_FAILURE_MESSAGE
+        # Simulate a row from the previous release.
+        conn.execute("UPDATE meeting_chunks SET error=? WHERE id=?", (secret, chunk["id"]))
+    assert store.chunks(meeting["id"], workspace_id="alpha")[0]["error"] == CHUNK_FAILURE_MESSAGE
+    store.claim_chunk(meeting_id=meeting["id"], workspace_id="alpha",
+                      sequence=0, sha256=audio_digest(b"audio"), audio_bytes=5)
+    store.complete_chunk(chunk["id"], workspace_id="alpha", transcript="complete", words=[],
+                         provider_id="whisper", model_id="whisper-1", language="en", log_id="log")
+    store.fail_chunk(chunk["id"], workspace_id="alpha", error=secret)
+    result = store.chunks(meeting["id"], workspace_id="alpha")[0]
+    assert result["status"] == "completed"
+    assert result["error"] == ""
+    assert result["transcript"] == "complete"

@@ -222,3 +222,21 @@ def test_readiness_keeps_valid_local_layout(tmp_path, isolated, monkeypatch):
     report = describe_storage_readiness(settings)
     assert report["production"]["blockers"] == []
     assert report["production"]["status"] == "storage_contract_met"
+
+
+@pytest.mark.parametrize("opened_hosted", [False, True])
+def test_readiness_uses_open_runtime_not_mutated_environment(tmp_path, isolated, monkeypatch, opened_hosted):
+    key = Fernet.generate_key().decode() if opened_hosted else ""
+    if opened_hosted:
+        monkeypatch.setenv("OFFSETX_DATABASE_URL", str(tmp_path / "hosted" / "db.sqlite3"))
+    with TestClient(create_app(_settings(tmp_path / "local", secrets_key=key))) as client:
+        if opened_hosted:
+            monkeypatch.delenv("OFFSETX_DATABASE_URL")
+        else:
+            monkeypatch.setenv("OFFSETX_DATABASE_URL", "postgresql://private-host/never-opened")
+        response = _get(client)
+        assert response.status_code == 200
+        report = response.json()
+        assert report["database"]["kind"] == ("hosted" if opened_hosted else "local")
+        assert ("hosted_production_not_supported" in report["production"]["blockers"]) is opened_hosted
+        assert "private-host" not in response.text

@@ -35,14 +35,17 @@ def _hosted_database_store(description: str) -> bool:
     return "hosted database" in description or "follows `OFFSETX_DATABASE_URL`" in description
 
 
-def describe_storage_readiness(settings: AppSettings) -> dict[str, Any]:
+def describe_storage_readiness(settings: AppSettings, *, hosted: bool | None = None) -> dict[str, Any]:
     """Inventory-derived classification, not proof of backup or production QA.
 
     No secret, hostname, database URL or filesystem path enters the result.
     Even a locally supplied SQLite test URL counts as a hosted *application
     topology*, not proof that a networked database survived a real restart.
     """
-    hosted = bool(os.getenv(DATABASE_URL_ENV, "").strip())
+    # The HTTP route supplies the topology that was actually opened at startup.
+    # Standalone configuration inspection may use the environment instead.
+    if hosted is None:
+        hosted = bool(os.getenv(DATABASE_URL_ENV, "").strip())
     mounted = _files_have_verified_mount(settings)
     blockers: list[str] = []
     actions: list[str] = []

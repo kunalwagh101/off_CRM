@@ -179,3 +179,25 @@ def test_worker_inspection_failure_has_safe_reference(tmp_path, monkeypatch):
         assert row["state"] == "unknown" and row["error_id"].startswith("E-")
         assert body["alert_required"] and "SECRET_WORKER_DB_VALUE" not in str(body)
         assert client.get("/health/ready").status_code == 200
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_hosted_postgres_routine_health_uses_named_columns(tmp_path, monkeypatch, request, enabled):
+    from offsetx_apollo_builder.agent.routines import RoutineStore
+
+    target = request.getfixturevalue("isolated_postgres_target")
+    store = RoutineStore(target)
+    if enabled:
+        store.create(workspace_id="alpha", name="Hosted check", goal="Read public evidence",
+                     target_url="https://example.org", trigger_type="interval",
+                     interval_seconds=60, enabled=True)
+    with TestClient(create_app(settings(tmp_path))) as client:
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(client.app.state, "agent_routine_store", store)
+            mp.setattr(client.app.state.agent_routines, "_task", Stopped())
+            result = _get(client)
+        assert result.status_code == 200
+        row = next(x for x in result.json()["components"] if x["name"] == "agent_routines")
+        assert row["state"] == ("degraded" if enabled else "disabled")
+        assert row["code"] == ("scheduler_not_running" if enabled else "no_enabled_routines")
+        assert "error_id" not in row

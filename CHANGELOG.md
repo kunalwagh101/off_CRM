@@ -1,5 +1,10 @@
 ## 2026-11-28 — clarify owner-login capabilities
 
+## 2026-11-28 — S-06.01.05 and S-06.03.08 operational truth
+
+- D-565: use named routine count for both SQLite and PostgreSQL adapters. D-566: use opened hosted-storage state for the live readiness route. Isolated tests RED 4 failed/2 passed, GREEN 6 passed; PostgreSQL rows simulated locally, real SQLite used. Four real repository API cases authored, pending CI. No production release/rollback or external durability certified. No story promotion.
+
+
 ## 2026-11-28 — S-07.01.04 real CLI artifact acceptance
 
 - Added mandatory quality CI check for actual sandboxed Chromium PDF, independent pypdf claim/step extraction, spreadsheet hyperlink, slide provenance, owner permissions and staging cleanup through the supported CLI. Reject skipped tests. Local Chromium headless launch under non-root did not complete within a 10-second sandbox probe; no local real PDF success claimed. Full repository CI pending; story remains IN_REVIEW.

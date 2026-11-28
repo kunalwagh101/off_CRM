@@ -4602,7 +4602,9 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     def get_storage_readiness(request: Request) -> dict[str, Any]:
         """An owner-only, read-only summary. Never disclose URLs, paths or keys."""
         require_install_owner(request)
-        return describe_storage_readiness(resolved)
+        return describe_storage_readiness(
+            resolved, hosted=request.app.state.hosted_storage is not None,
+        )
 
     def _require_local_capture_origin(request: Request) -> None:
         """Meeting audio is accepted only from this machine's own browser.

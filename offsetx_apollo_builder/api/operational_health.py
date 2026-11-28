@@ -38,12 +38,12 @@ def _check_scheduler(name: str, service: Any) -> dict[str, str]:
 def _check_routines(state: Any) -> dict[str, str]:
     try:
         # Query every workspace, never assume only the install owner's routines
-        # count. The store uses SQLite and includes a busy timeout.
+        # count. Both storage adapters expose named columns.
         with state.agent_routine_store.connection() as conn:
             row = conn.execute(
                 "SELECT COUNT(*) AS total FROM agent_routines WHERE enabled = 1"
             ).fetchone()
-        enabled = int(row[0]) > 0
+        enabled = int(row["total"]) > 0
         if not enabled:
             return {"name": "agent_routines", "state": "disabled",
                     "code": "no_enabled_routines"}

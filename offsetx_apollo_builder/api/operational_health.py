@@ -75,15 +75,21 @@ def _check_external_email_worker(state: Any) -> dict[str, Any]:
         snapshot = state.email_delivery.store.worker_progress_snapshot(now=now)
         latest = parse_datetime(snapshot["last_progress_at"])
         oldest = parse_datetime(snapshot["oldest_due_at"])
+        due_jobs = snapshot["due_jobs"]
+        expired_claims = snapshot["expired_claims"]
+        if any(type(count) is not int or count < 0 for count in (due_jobs, expired_claims)):
+            raise ValueError("Worker progress counts must be non-negative integers")
+        if (due_jobs > 0) != (oldest is not None) or (oldest is not None and oldest > now):
+            raise ValueError("Worker due-job summary is inconsistent")
         age = (now - latest).total_seconds() if latest else None
         if age is not None and age < -5:
             raise ValueError("Worker progress timestamp is in the future")
         details = {
             "name": name, "expected": expected,
             "last_progress_at": to_utc_iso(latest) if latest else None,
-            "due_queued_jobs": int(snapshot["due_jobs"]),
+            "due_queued_jobs": due_jobs,
             "oldest_due_age_seconds": max(0, int((now - oldest).total_seconds())) if oldest else None,
-            "expired_claims": int(snapshot["expired_claims"]),
+            "expired_claims": expired_claims,
         }
         if details["expired_claims"]:
             return {**details, "state": "degraded", "code": "expired_delivery_claims"}

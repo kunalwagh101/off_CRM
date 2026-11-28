@@ -201,3 +201,36 @@ def test_hosted_postgres_routine_health_uses_named_columns(tmp_path, monkeypatch
         assert row["state"] == ("degraded" if enabled else "disabled")
         assert row["code"] == ("scheduler_not_running" if enabled else "no_enabled_routines")
         assert "error_id" not in row
+
+
+@pytest.mark.parametrize("override", [
+    {"due_jobs": -1},
+    {"due_jobs": 1.5},
+    {"expired_claims": False},
+    {"due_jobs": 1, "oldest_due_at": "2099-01-01T00:00:00+00:00"},
+    {"due_jobs": 1},
+    {"oldest_due_at": "2020-01-01T00:00:00+00:00"},
+])
+def test_invalid_worker_summary_never_reports_healthy(tmp_path, monkeypatch, override):
+    from offsetx_apollo_builder.outreach.models import to_utc_iso, utc_now
+
+    config = settings(tmp_path)
+    config.email_worker_expected = True
+    with TestClient(create_app(config)) as client:
+        snapshot = {
+            "last_progress_at": to_utc_iso(utc_now()),
+            "oldest_due_at": None,
+            "due_jobs": 0,
+            "expired_claims": 0,
+            **override,
+        }
+        monkeypatch.setattr(
+            client.app.state.email_delivery.store, "worker_progress_snapshot",
+            lambda **_: snapshot,
+        )
+        row, body = _worker(client)
+        assert row["state"] == "unknown"
+        assert row["code"] == "inspection_failed"
+        assert row["error_id"].startswith("E-")
+        assert body["alert_required"] is True
+        assert client.get("/health/ready").status_code == 200

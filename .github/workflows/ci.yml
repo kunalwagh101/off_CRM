@@ -8,11 +8,11 @@ on:
 permissions:
   contents: read
 
-# Preserve active develop acceptance runs: evidence cannot be recovered from
-# a cancelled run. GitHub still coalesces pending runs and PRs keep cancellation.
+# Only the newest commit per workflow/ref needs a complete expensive run.
+# PRs and different branches still get their own isolated test execution.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/develop' }}
+  cancel-in-progress: true
 
 jobs:
   suite:

@@ -437,9 +437,6 @@ it waited on finishes — that is a manual step and nobody was doing it.)*
   work_order: docs/work-orders/S-06.02.28-path-aware-workspace-lock.md
   review: docs/evidence/S-06.02.28-validation.md; lock and CLI changes committed, real concurrent restore still unverified
 
-- S-06.02.36 · A second owner login is made on purpose
-  work_order: docs/work-orders/S-06.02.36-explicit-owner-login.md
-  review: docs/evidence/S-06.02.36-validation.md; code and API regression tests committed, full tests unrun
 
 - S-05.01.04 · Public-page fetches connect only to checked destinations
   work_order: docs/work-orders/S-05.01.04-verified-destinations.md
@@ -510,6 +507,14 @@ write the code, then the evidence block.)*
   blocked: external — depends on S-01.05.01, which is itself waiting on the Google Cloud project.
 
 ## DONE
+
+- S-06.02.36 · A second owner login is made on purpose
+  work_order: docs/work-orders/S-06.02.36-explicit-owner-login.md
+  tests: tests/test_workspace_isolation.py::test_S060236_local_login_requires_explicit_install_owner_confirmation, tests/test_workspace_isolation.py::test_S060236_other_workspaces_do_not_silently_accept_owner_confirmation, tests/test_workspace_isolation.py::test_S060236_existing_bootstrapped_owner_survives_creation_conflict_and_restart, scripts/qa/drafts_owner_acceptance.py
+  command: uv run python -m scripts.qa.drafts_owner_acceptance
+  result: 2026-11-28 GitHub CI 46146882504 exact source 2cb4a35 all five jobs SUCCESS; Python 3.10/3.11/3.12 each 3664 passed/150 skipped, real PostgreSQL 3777 passed/107 skipped, quality 140984839120 printed S-06.02.36 PASS: explicit owner consent, ordinary/anonymous denial, owner account after restart; board 77/77 passed. Repeated real acceptance PASS on 46147688785 quality 140989114892; its only regression across Python/PG was unrelated CI cancellation contract, restored in closure commit. Auth guard and tests unchanged between those revisions. No schema or credential changes. Repository acceptance only; updated 78-command board replay pending; no independent external penetration or customer deployment claimed.
+  code: offsetx_apollo_builder/api/app.py, offsetx_apollo_builder/api/schemas.py, offsetx_apollo_builder/api/auth.py
+  commit: 2cb4a35ab6a05ea35172f1ffa910d308da3d654e
 
 - S-06.02.22 · A created or selected campaign stays the active workspace
   work_order: docs/work-orders/S-06.02.21-S-06.02.22-close-out.md

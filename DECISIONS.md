@@ -29,6 +29,7 @@ wastes a session when nobody can answer it.
 
 | ID | Date | The call | Cost |
 |---|---|---|
+| DD-198 | 2026-11-28 | Reverse DD-197 and retain the established CI cancellation contract rather than weaken the regression test; batch development before triggering full acceptance. | New pushes can cancel old runs; avoid pushes during final acceptance. Runner budget protection retained. |
 | DD-197 | 2026-11-28 | Keep an active develop full test run alive across newer commits; PRs still cancel stale runs. | More CI minutes and queued latency, but retains exact-revision evidence. Revisit after the selected feature programme, or if runner capacity is constrained. |
 | DD-196 | 2026-11-28 | Download encrypted backup via bounded private staging, publish verified file by atomic no-overwrite hard link rather than exposing an SDK-written destination. | Requires hard-link support on destination filesystem and a private operator-controlled directory; no change to backup encryption or restore format. |
 | DD-195 | 2026-11-28 | Use bound conditional SQL for explicitly supplied companion update fields, rather than rewriting a full stale profile or using second-resolution timestamps as a concurrency token. | Disjoint edits no longer overwrite security fields; conflicting explicit changes to the same field remain last-writer-wins. No schema migration or full cross-instance acceptance claimed. |

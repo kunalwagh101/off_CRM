@@ -1,3 +1,7 @@
+## 2026-11-28 — S-06.02.36 repository acceptance and closure
+
+- Exact source 2cb4a35 GitHub Actions 46146882504 all five jobs SUCCESS. Full Python matrix each 3664 passed/150 skipped; real PostgreSQL 3777 passed/107 skipped; prior board evidence 77/77. Actual loopback HTTP owner consent, anonymous/ordinary denial and account survival after separate process restart PASS on both 46146882504 and 46147688785. The creation guard, strict schema, auth store and focused regressions have not changed between the two revisions; the later run had only the unrelated CI cancellation assertion fail in each full Python/PG suite. Restore existing cancellation policy, not the regression test. D-196/D-542/D-559 closed for repository scope. One story moved from IN_REVIEW to DONE; updated board replay pending. No schema migration, live deployment, or independent external penetration certification.
+
 ## 2026-11-28 — S-06.01.05 and S-06.03.08 operational truth
 
 - D-565: use named routine count for both SQLite and PostgreSQL adapters. D-566: use opened hosted-storage state for the live readiness route. Isolated tests RED 4 failed/2 passed, GREEN 6 passed; PostgreSQL rows simulated locally, real SQLite used. Four real repository API cases authored, pending CI. No production release/rollback or external durability certified. No story promotion.

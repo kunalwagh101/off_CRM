@@ -1,3 +1,7 @@
+## 2026-11-28 — S-06.03.04 bounded recovery download
+
+- D-564: enforce the encrypted recovery size ceiling before opening the body, stream into a unique private staging directory, stop at the advertised byte limit, verify SHA-256, fsync and publish using atomic no-overwrite hard link. Isolated local filesystem/streaming tests: RED 4 failed, GREEN 4 passed; five repository cases authored. The destination filesystem must support hard links; operator directory must be isolated from untrusted local writers. No real S3 access or recovery drill, no story promotion.
+
 ## 2026-11-28 — S-07.01.03 meeting permission and failure integrity
 
 - D-563: require current provider/model enablement before pinning a meeting's saved choice; copy settings rather than mutating them. Store a fixed failure message, mask old raw failure details on reads, and do not downgrade completed chunks. Isolated model selection RED 5 failed/1 passed, GREEN 6; SQLite update RED 3 failed, GREEN 3. Six repository cases authored (four actual service cases plus SQLite/PostgreSQL store cases), not yet executed. Existing raw historical rows are not rewritten; no live audio sent, migration or story promotion.

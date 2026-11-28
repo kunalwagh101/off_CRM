@@ -378,24 +378,51 @@ def download_ciphertext(object_key: str, destination: Path, *, bucket: str | Non
             "Remote backup metadata lookup failed; check access and try again"
         ) from None
     digest = head.get("Metadata", {}).get("sha256", "")
-    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
         raise HostedBackupError("The remote object lacks a valid checksum")
+    expected = head.get("ContentLength")
+    if type(expected) is not int or not 0 < expected <= MAX_BACKUP_BYTES + 1024 * 1024:
+        raise HostedBackupError("Remote backup size is invalid or exceeds the recovery limit")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    os.close(fd)
+    body = None
     try:
-        try:
-            remote.download_file(origin, object_key, str(destination))
-        except Exception:
-            raise HostedBackupError(
-                "Remote backup download failed; choose a new private destination"
-            ) from None
-        if destination.stat().st_size != int(head["ContentLength"]) or _sha256(destination) != digest:
-            raise HostedBackupError("Downloaded backup failed checksum verification")
+        with tempfile.TemporaryDirectory(prefix=".offcrm-download-", dir=destination.parent) as staging:
+            candidate = Path(staging) / "snapshot.enc"
+            fd = os.open(candidate, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "wb") as output:
+                body = remote.get_object(Bucket=origin, Key=object_key)["Body"]
+                actual = hashlib.sha256()
+                observed = 0
+                while True:
+                    chunk = body.read(min(CHUNK_BYTES, expected - observed + 1))
+                    if not chunk:
+                        break
+                    observed += len(chunk)
+                    if observed > expected:
+                        raise HostedBackupError("Downloaded backup failed size/checksum verification")
+                    actual.update(chunk)
+                    output.write(chunk)
+                if observed != expected or actual.hexdigest() != digest:
+                    raise HostedBackupError("Downloaded backup failed size/checksum verification")
+                output.flush()
+                os.fsync(output.fileno())
+            # Atomic no-overwrite publication, on the same filesystem.
+            os.link(candidate, destination)
         return destination
-    except BaseException:
-        destination.unlink(missing_ok=True)
+    except HostedBackupError:
         raise
+    except FileExistsError:
+        raise HostedBackupError("Download destination already exists; choose a new private path") from None
+    except Exception:
+        raise HostedBackupError(
+            "Remote backup download failed; choose a new private destination"
+        ) from None
+    finally:
+        if body is not None:
+            try:
+                body.close()
+            except Exception:
+                pass
 
 
 def _ensure_empty_restore_target(connection) -> None:

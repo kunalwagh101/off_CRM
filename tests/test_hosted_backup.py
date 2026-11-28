@@ -201,9 +201,13 @@ def test_s3_download_failure_does_not_leak_secret_or_leave_partial_ciphertext(
     secret = "SECRET-FROM-STORAGE-ADAPTER"
 
     class FailingDownload(FakeS3):
-        def download_file(self, bucket, key, destination):
-            Path(destination).write_bytes(b"truncated")
-            raise RuntimeError(secret)
+        def get_object(self, *, Bucket, Key):
+            class FailingBody(BytesIO):
+                def read(self, size=-1):
+                    if self.tell():
+                        raise RuntimeError(secret)
+                    return super().read(size)
+            return {"Body": FailingBody(b"truncated")}
 
     remote = FailingDownload()
     envelope = tmp_path / "fixture.enc"
@@ -492,3 +496,55 @@ def test_real_postgres_snapshot_survives_object_copy_and_restores_equal_counts(
         with psycopg.connect(url, autocommit=True) as admin:
             for name in (source_name, destination_name):
                 admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
+
+
+@pytest.mark.parametrize("kind", ["oversized", "overrun", "truncated", "collision", "valid"])
+def test_download_bounds_and_atomic_no_overwrite(tmp_path, kind):
+    """D-564: do not expose partial ciphertext or overwrite a concurrent writer."""
+    import hashlib
+
+    destination = tmp_path / "recovered.enc"
+    data = b"ciphertext-for-test"
+    expected = len(data)
+    if kind == "oversized":
+        expected = backup.MAX_BACKUP_BYTES + 1024 * 1024 + 1
+    elif kind == "overrun":
+        expected -= 1
+    elif kind == "truncated":
+        expected += 1
+
+    class Remote:
+        body = None
+        visible = None
+
+        def head_object(self, **kwargs):
+            return {"ContentLength": expected, "Metadata": {"sha256": hashlib.sha256(data).hexdigest()}}
+
+        def get_object(self, **kwargs):
+            self.visible = destination.exists()
+            if kind == "collision":
+                destination.write_bytes(b"concurrent writer")
+            self.body = BytesIO(data)
+            return {"Body": self.body}
+
+    remote = Remote()
+    if kind == "valid":
+        assert backup.download_ciphertext("owner/backup.enc", destination,
+                                          bucket="backups-private", client=remote) == destination
+        assert destination.read_bytes() == data
+        if os.name != "nt":
+            assert destination.stat().st_mode & 0o777 == 0o600
+    else:
+        with pytest.raises(backup.HostedBackupError):
+            backup.download_ciphertext("owner/backup.enc", destination,
+                                       bucket="backups-private", client=remote)
+        if kind == "collision":
+            assert destination.read_bytes() == b"concurrent writer"
+        else:
+            assert not destination.exists()
+    if kind == "oversized":
+        assert remote.body is None
+    else:
+        assert remote.visible is False
+        assert remote.body.closed
+    assert not list(tmp_path.glob(".offcrm-download-*"))

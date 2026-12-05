@@ -1,3 +1,9 @@
+## 2026-12-05 — penetration test of develop: six defects fixed test-first
+
+- Two-workspace, unauthenticated and real-uvicorn pentest of 258 API routes at 7e53a7e. Cross-workspace reads, writes and deletes of chats, projects, memory, companions, provider profiles and egress logs were refused (404/403); every non-public route answered 401 without a login; foreign Host headers 421; SES SNS envelopes need a valid AWS signature and are de-duplicated.
+- D-569: `/settings/status` no longer gives customer logins the owner's email, outbox path, expert library, install memory counts or automation results (owner campaign names). D-570: an https Origin behind a TLS proxy is accepted for the exact addressed host and port, on non-loopback installs only. D-571: failed logins counted per account; a success no longer clears other accounts (DD-199). D-572: readable unsubscribe refusal for a non-UTF-8 body. D-573: CRM export reuses the shared spreadsheet guard; XLSX no longer fails on control characters. D-574: new logins start at a random session version, so a deleted account's cookie does not return.
+- Tests: `tests/test_pentest_2026_12_05.py`, 11 cases, RED observed for each finding before its fix. No schema change, no migration, no deployment. Rollback: revert the commit; no stored data changes shape.
+
 ## 2026-11-28 — worker diagnostic summary integrity
 
 - S-06.02.52 / D-568: worker health now refuses negative, fractional or Boolean counts, inconsistent due count/oldest timestamp and future oldest due times, returning unknown with an error reference while web readiness remains independent. Isolated copied-function test: RED 6 failed/3 passed, GREEN 9 passed; actual owner API regression source 1f16d40, runtime 5d5b54c. Full repository/hosted tests and alert delivery pending; no story promotion. No schema, worker configuration or customer data changed. Rollback: revert the diagnostic validation only.

@@ -1,3 +1,9 @@
+## 2026-12-05 — develop penetration test and fixes
+
+- Scope: unit, integration, two-workspace isolation, unauthenticated route sweep and real-uvicorn proxy tests against all 258 API routes at 7e53a7e (`develop` is the newest branch; the two newer-dated side branches hold only commits already absorbed in develop or older feature work).
+- Held: cross-workspace chats, projects, memory, companions, provider profiles, egress log and AI cache; 401 on every non-public route; 421 on foreign Host; SNS signature check and de-duplication; contact CSV export formula guard.
+- Fixed test-first: D-569 settings status leak, D-570 hosted browser writes refused, D-571 login limiter bypass and global lockout (DD-199), D-572 unsubscribe codec message, D-573 CRM export crash and hidden formula, D-574 deleted account's cookie revived. No schema migration, no deployment. Full CI pending; hosted browser acceptance not run (no Render use).
+
 ## 2026-11-28 — worker diagnostic summary integrity
 
 - S-06.02.52 / D-568: worker health now refuses negative, fractional or Boolean counts, inconsistent due count/oldest timestamp and future oldest due times, returning unknown with an error reference while web readiness remains independent. Isolated copied-function test: RED 6 failed/3 passed, GREEN 9 passed; actual owner API regression source 1f16d40, runtime 5d5b54c. Full repository/hosted tests and alert delivery pending; no story promotion. No schema, worker configuration or customer data changed. Rollback: revert the diagnostic validation only.

@@ -1279,6 +1279,21 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
                             "http://localhost:5173", "http://127.0.0.1:5173",
                         }
                     )
+                    # A hosted install sits behind a proxy that ends TLS and
+                    # forwards plain HTTP, so this server's own URL says http
+                    # while the browser's Origin says https. Every signed-in
+                    # browser write was refused there (D-570). Accept https for
+                    # the exact host the browser addressed, on the port it
+                    # named. Never on loopback: nothing ends TLS in front of a
+                    # local server, so there an https origin is another origin.
+                    accepted_origin = accepted_origin or (
+                        plain
+                        and not loopback
+                        and sent.scheme == "https"
+                        and target.scheme == "http"
+                        and sent.hostname == target.hostname
+                        and origin_port == (target.port or 443)
+                    )
                 except ValueError:
                     accepted_origin = False
             if fetch_site == "cross-site" or (origin and not accepted_origin):
@@ -1535,7 +1550,12 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     def auth_login(body: DemoLogin, request: Request) -> Response:
         if not workspace_auth.enabled:
             raise HTTPException(status_code=404, detail="Workspace login is not configured")
-        client_key = request.client.host if request.client else "unknown"
+        # Counted per account, never per client address. Per address, any
+        # valid login (the public demo's is on screen) cleared the count and
+        # gave unlimited guesses at another account; behind a proxy every
+        # visitor has the proxy's address, so five wrong passwords locked
+        # every user out (D-571). Spelling variants share one count.
+        client_key = "account:" + body.username.strip().lower()
         if not login_limiter.allowed(client_key):
             return JSONResponse(
                 status_code=429,
@@ -1827,6 +1847,15 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         # see, not every workspace login's, a client's included (finding 6).
         owner = _profile_scope(request) == ""
         kind = "PostgreSQL" if crm_store.backend == "postgres" else "SQLite file"
+        automation = request.app.state.automation.status()
+        if not owner:
+            # The install's mail login, outbox path, expert library and last
+            # automation cycle belong to the owner's CRM. A customer login read
+            # the owner's campaign names here, around the D-451 wall (D-569).
+            # Same keys for every caller, so the Settings screen still renders.
+            automation = {
+                **automation, "last_run_at": "", "last_error": "", "last_results": [],
+            }
         return {
             "storage": "hosted_postgres" if crm_store.backend == "postgres" else "local_sqlite",
             # Where the CRM is, safe to show: a password is never in it.
@@ -1834,21 +1863,21 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             # The CRM's own file; empty when it has none, or for another login.
             "database_path": str(crm_store.path) if crm_store.path and owner else "",
             "api_token_enabled": bool(settings.api_token),
-            "gmail_configured": bool(
+            "gmail_configured": owner and bool(
                 settings.gmail_client_secrets
                 and settings.gmail_client_secrets.exists()
                 and settings.gmail_token
                 and settings.gmail_token.exists()
                 and settings.own_email
             ),
-            "own_email": settings.own_email,
-            "local_outbox": str(settings.data_dir / "mail" / "outbox"),
-            "expert_sources": _engine(request).store.expert_source_summary(),
+            "own_email": settings.own_email if owner else "",
+            "local_outbox": str(settings.data_dir / "mail" / "outbox") if owner else "",
+            "expert_sources": _engine(request).store.expert_source_summary() if owner else {},
             "provider_profiles": len(
                 request.app.state.provider_profiles.list(owner=_profile_scope(request))
             ),
-            "memory": _engine(request).store.memory_stats(),
-            "automation": request.app.state.automation.status(),
+            "memory": _engine(request).store.memory_stats(workspace_id=_workspace_id(request)),
+            "automation": automation,
         }
 
     def _profile_scope(request: Request) -> str:

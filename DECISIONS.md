@@ -920,3 +920,11 @@ Cost: per-thread connections until generation close, and explicit lock-order/lif
 An actual started-container probe showed Docker client timeout left the container running. Assign a fresh trusted UUID name outside model/recipe/output control and explicitly remove only that invocation. Bounded cleanup confirms removal or successful absence; otherwise record timeout_cleanup_unknown and retain the owned name in the receipt. History accepts only a canonical generated diagnostic/identifier and reconstructs fixed operator guidance, never arbitrary imported stderr. The operator inspects an unconfirmed stop before rerunning.
 
 Cost: bounded cleanup calls may extend reported elapsed time beyond execution timeout. Process-crash/start journaling and complete cancellation/restart recovery remain open lifecycle gates. No weaker host-execution fallback or automatic retry is introduced.
+
+### DD-199 — Count failed logins per account, not per client address · 2026-12-05
+
+The limiter keyed on `request.client.host` and cleared the key on any successful login. Behind the hosted proxy every visitor has the proxy's address, so one attacker locked every user out; and one valid login, such as the public demo's, reset the count for guesses at any other account (D-571). Uvicorn trusts forwarded headers only from 127.0.0.1, and nothing in this repository says which proxy addresses to trust, so the true client address is not known on a hosted install.
+
+The call: count failures per account (the trimmed, lower-cased username), 5 in 5 minutes, and let a success clear only its own account. The limit runs before the password check, so a 429 for an unknown name says nothing about whether it exists.
+
+Cost: one attacker can still hold one named account at 429 for 5 minutes at a time (before, every account). Password spraying across many known usernames is limited per name, not per sender. A per-sender ceiling comes back only with a configured trusted-proxy setting that yields the real client address; trusting `X-Forwarded-For` from every peer would let the sender choose its own address.

@@ -14,6 +14,7 @@ import pandas as pd
 
 from ..campaigns import assert_kind
 from ..input_loader import read_input_table
+from ..io_utils import spreadsheet_safe_cell
 from ..locked_categories import DEFAULT_CATEGORY, normalize_category
 from .email_expert import LocalEmailExpert, import_expert_documents, route_for_category
 from .deliverability.preflight import PreflightService
@@ -988,10 +989,13 @@ class OutreachEngine:
 
     @staticmethod
     def _spreadsheet_safe(value: str) -> str:
-        """Prevent formula execution when an exported file is opened."""
-        if value.lstrip().startswith(("=", "+", "-", "@")):
-            return "'" + value
-        return value
+        """Prevent formula execution when an exported file is opened.
+
+        The shared helper, not a local prefix check: that one let a formula
+        hidden behind a control character through, and the control character
+        itself made every XLSX export of the campaign fail (D-573).
+        """
+        return spreadsheet_safe_cell(value)
 
     def backup_database(self, destination: Path | str) -> Path:
         destination = Path(destination)

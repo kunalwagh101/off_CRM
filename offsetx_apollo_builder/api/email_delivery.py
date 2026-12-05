@@ -219,7 +219,16 @@ def build_email_delivery_router() -> APIRouter:
         raw = await request.body()
         if len(raw) > 4096:
             raise HTTPException(413, "Unsubscribe request is too large")
-        form = parse_qs(raw.decode("utf-8", errors="strict"), keep_blank_values=True)
+        try:
+            text = raw.decode("utf-8", errors="strict")
+        except UnicodeDecodeError as exc:
+            # Python's codec message is no answer for an email recipient (D-572).
+            raise HTTPException(
+                400,
+                "This unsubscribe request could not be read. Open the unsubscribe "
+                "link from the email again and press the button.",
+            ) from exc
+        form = parse_qs(text, keep_blank_values=True)
         if form.get("List-Unsubscribe") != ["One-Click"]:
             raise HTTPException(400, "One-click unsubscribe confirmation is required")
         result = service.unsubscribe(token)

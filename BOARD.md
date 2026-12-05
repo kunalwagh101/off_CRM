@@ -172,6 +172,7 @@ it waited on finishes — that is a manual step and nobody was doing it.)*
 
 
 - S-06.02.23 · Re-check the 7 September production audit on `develop`
+  checkpoint: 2026-12-05 D-570 — pentest found every signed-in browser write refused behind a TLS proxy; https Origin for the addressed host now accepted on non-loopback installs; real uvicorn reproduction, RED 1/GREEN with 8 hostile origins still refused (tests/test_pentest_2026_12_05.py). Full CI and hosted browser check pending.
   checkpoint: 2026-11-28 D-561 — Sales forecast historical close-rate cohort corrected; isolated extracted calculation RED 3 failed/1 passed, GREEN 4 passed; six actual API cases written. Full CI pending. Separate from D-560 dashboard HTTP 500; no status promotion.
   work_order: docs/work-orders/S-06.02.23-audit-recheck.md
   checkpoint: 2026-11-22 A33 source CI 45054567526 on 051541feb1be851714bef0a55519626ed69d1d3f PASS 5/5: real Chromium 1280px and 390px campaign creation/selection/Contacts/reload/manual-switch PASS, frontend 242 PASS, history 72/72 PASS, Python 3.10/3.11/3.12 each 3472 PASS/149 skipped, real PostgreSQL 3583 PASS/107 skipped. Current-source Render build/manual checks BLOCKED by exhausted minutes. S-06.02.23/F-06.02 remain IN_PROGRESS.
@@ -476,6 +477,7 @@ write the code, then the evidence block.)*
   checkpoint: 2026-11-28 D-563 — meeting provider/model revocation and failure-state safety, isolated 8 RED / 9 GREEN; six real service/store cases authored (SQLite/PostgreSQL). No live audio sent or story promotion.
 - S-06.02.05 · The UI is usable by keyboard and screen reader
 - S-06.02.02 · Every endpoint authorises and validates
+  checkpoint: 2026-12-05 D-569/D-571/D-572/D-573/D-574 — pentest: settings status leak to customer logins, per-account login limiter (DD-199), readable unsubscribe refusal, shared spreadsheet guard in CRM export, random first session version. RED observed per finding; tests/test_pentest_2026_12_05.py 11 passed locally. Full CI pending.
   checkpoint: 2026-11-28 D-543 — hardened malformed credentials, exact public HTTP method gate, safe bounded wrapped errors and host rejection. Local old comparison TypeError reproduced; API regressions authored, CI pending.
 - S-06.02.01 · No secret may enter a model prompt
   checkpoint: 2026-11-28 D-540 — actual scanner alias/quoted credential/header detection and secret-safe diagnostic paths implemented; extracted rule harness RED 16 / GREEN 21, broker regressions authored. Full CI pending.

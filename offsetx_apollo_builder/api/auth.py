@@ -241,6 +241,11 @@ class WorkspaceAuthStore:
         salt = secrets.token_bytes(16)
         digest = self._derive(secret, salt)
         now = int(time.time())
+        # A random first version, not 1: an erased login made again under the
+        # same name and workspace started at 1 again, so a cookie copied from
+        # the deleted account signed in once more (D-574). Below 2**30, so
+        # every later +1 still fits PostgreSQL's 32-bit INTEGER column.
+        version = secrets.randbelow(2**30) + 1
         try:
             with self._connection() as conn:
                 conn.execute(
@@ -248,15 +253,15 @@ class WorkspaceAuthStore:
                     INSERT INTO workspace_users(
                         username, workspace_id, password_salt, password_hash,
                         session_version, enabled, created_at, updated_at
-                    ) VALUES(?,?,?,?,1,1,?,?)
+                    ) VALUES(?,?,?,?,?,1,?,?)
                     """,
-                    (user, workspace, salt, digest, now, now),
+                    (user, workspace, salt, digest, version, now, now),
                 )
         except self._integrity_error as exc:
             raise WorkspaceAuthError(
                 "username or workspace_id already exists"
             ) from exc
-        return SessionIdentity(user, workspace, 0, 1)
+        return SessionIdentity(user, workspace, 0, version)
 
     def bootstrap(self, *, username: str, password: str, workspace_id: str = "local") -> None:
         """Create the legacy configured login once; never overwrite persisted auth."""

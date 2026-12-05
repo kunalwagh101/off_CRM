@@ -427,7 +427,7 @@ and parallel strategies — need a Connectors equivalent or are dropped. Choosin
 
 ### Q-29 — Which owner-controlled destination and key policy protect hosted CRM backups? *(blocks S-06.03.04)*
 
-**Status:** answered · **Decision:** owner approved Option 1 on 2026-11-05: independent private S3-compatible object storage with restricted backup credentials and a separately managed AES-256-GCM backup key. The physical bucket, credentials, retention policy, scheduler and restore proof are still unprovided release dependencies. Raised 2026-10-13. The choice in Q-20 to use encrypted Google Drive for demo *video* does not grant access or storage permission for CRM/customer database exports.
+**Update 2026-12-05 (owner):** no bucket can be created for now. Hosted data stays on the free-tier Neon PostgreSQL attached to Render (local installs use SQLite or local PostgreSQL) for a good while; the owner will say when that changes. Until then there is no copy outside the database. · **Status:** answered · **Decision:** owner approved Option 1 on 2026-11-05: independent private S3-compatible object storage with restricted backup credentials and a separately managed AES-256-GCM backup key. The physical bucket, credentials, retention policy, scheduler and restore proof are still unprovided release dependencies. Raised 2026-10-13. The choice in Q-20 to use encrypted Google Drive for demo *video* does not grant access or storage permission for CRM/customer database exports.
 
 **Ambiguity.** A real nightly backup must survive deletion of the hosted database and Render's ephemeral filesystem. Neither the location, its credentials nor custody of the separate decryption key is authorised yet.
 
@@ -488,7 +488,7 @@ and parallel strategies — need a Connectors equivalent or are dropped. Choosin
 
 ### Q-34 — Where does the nightly hosted backup run? *(blocks S-06.03.04)*
 
-**Status:** open · Raised 2026-12-05 when S-06.03.04 was started.
+**Status:** open · Raised 2026-12-05 when S-06.03.04 was started. Owner update the same day: no bucket for now (Q-29), so the destination is also open; an interim destination that needs no new account is proposed in the reply of 2026-12-05.
 
 **Ambiguity.** `offsetx-db backup-hosted` exports, encrypts, uploads and reads back a backup, and it is tested on real PostgreSQL 16. Nothing runs it each night. Whatever runs it holds three secrets together: the database URL, the bucket credentials and the backup key.
 

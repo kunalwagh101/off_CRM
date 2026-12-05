@@ -261,3 +261,27 @@ def test_projection_close_rate_uses_only_attended_offers(
         assert result["current_revenue"] == 1000 * (outside_wins + int(attended_won))
         for scenario in result["scenarios"]:
             assert 0 <= scenario["projected_sales"] <= scenario["projected_offers"]
+
+
+# ── D-577 / Q-33 option 1: money that would change is refused, not rounded ──
+
+
+def test_money_with_more_than_two_decimals_is_refused_not_rounded(tmp_path: Path) -> None:
+    with TestClient(create_app(_settings(tmp_path))) as client:
+        for field, value in (("total_deal_value", 1000.005), ("cash_collected", 0.0000001),
+                             ("deposit_amount", 12.345), ("refund_clawback_amount", 1.001),
+                             ("commission_percent", 12.345)):
+            refused = client.post("/api/v1/sales/leads", json={
+                "lead_name": "Asha", field: value})
+            assert refused.status_code == 422, (field, refused.text)
+            assert "2 decimal" in refused.json()["detail"], refused.text
+        lead = _create(client, total_deal_value=1000.05, commission_percent=12.5)
+        assert lead["total_deal_value"] == 1000.05
+        changed = client.patch(f"/api/v1/sales/leads/{lead['id']}",
+                               json={"cash_collected": 99.999})
+        assert changed.status_code == 422, changed.text
+        assert client.get(f"/api/v1/sales/leads/{lead['id']}").json()["cash_collected"] == 0
+        goal = client.patch("/api/v1/sales/goals/2026-12", json={"revenue_goal": 5000.125})
+        assert goal.status_code == 422, goal.text
+        fine = client.patch("/api/v1/sales/goals/2026-12", json={"revenue_goal": 5000.12})
+        assert fine.status_code == 200, fine.text

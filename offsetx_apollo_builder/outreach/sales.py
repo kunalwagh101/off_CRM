@@ -7,6 +7,7 @@ import re
 import uuid
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal
 from typing import Any, Iterable, TYPE_CHECKING
 
 from .models import clean_text, normalize_email, parse_datetime, to_utc_iso, utc_now
@@ -119,6 +120,25 @@ def _as_date(value: date | str | None) -> str:
         return value.isoformat()
     parsed = date.fromisoformat(str(value)[:10])
     return parsed.isoformat()
+
+
+def _exact_cents(value: object, label: str) -> float:
+    """Money and percentages keep at most 2 decimals, or are refused.
+
+    `round(value, 2)` turned 1000.005 into 1000.0 and 0.0000001 into 0 with no
+    warning (D-577). The owner chose to refuse instead (Q-33, option 1);
+    storing integer minor units is the follow-up, S-06.18.01.
+    """
+    number = float(value)  # type: ignore[arg-type]
+    if not math.isfinite(number):
+        raise ValueError(f"{label} must be a number.")
+    exact = Decimal(repr(number))
+    if exact != exact.quantize(Decimal("0.01")):
+        raise ValueError(
+            f"{label} can have at most 2 decimal places; {repr(number)} would be changed "
+            "when saved. Round it yourself and save again."
+        )
+    return number
 
 
 def _safe_rate(numerator: float, denominator: float) -> float:
@@ -234,7 +254,7 @@ class SalesTracker:
             elif key in DATETIME_FIELDS:
                 cleaned[key] = _iso(value)
             elif key in NUMBER_FIELDS:
-                cleaned[key] = round(float(value), 2)
+                cleaned[key] = _exact_cents(value, key.replace("_", " ").capitalize())
             elif key == "offer_made":
                 cleaned[key] = int(bool(value))
             elif key == "position":
@@ -825,6 +845,8 @@ class SalesTracker:
         _month_bounds(month)
         if revenue_goal < 0 or cash_goal < 0:
             raise ValueError("Sales goals cannot be negative")
+        revenue_goal = _exact_cents(revenue_goal, "Revenue goal")
+        cash_goal = _exact_cents(cash_goal, "Cash goal")
         currency = clean_text(currency).upper()
         if not re.fullmatch(r"[A-Z]{3}", currency):
             raise ValueError("Currency must be a three-letter ISO code")

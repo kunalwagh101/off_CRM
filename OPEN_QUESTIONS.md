@@ -476,7 +476,7 @@ and parallel strategies — need a Connectors equivalent or are dropped. Choosin
 
 ### Q-33 — How are money amounts stored, and what happens to extra decimals? *(affects the sales tracker, D-577)*
 
-**Status:** open · Raised 2026-12-05 by the local penetration and integration test.
+**Status:** answered 2026-12-05 by the owner: **option 1**. Phase 1 (refuse) is in source; the migration is `S-06.18.01`. · Raised 2026-12-05 by the local penetration and integration test.
 
 **Ambiguity.** Sales money (deal value, cash collected, deposit, refund, goals) is a float in the API, the database and every sum. A lead saved with 1000.005 is stored as 1000.0 and one saved with 0.0000001 as 0.0, with no warning. Totals hide float error with `round(..., 2)`. No lead carries its own currency. The delivery rules require money as integer minor units (for example paise or cents) with an audit trail.
 
@@ -485,6 +485,18 @@ and parallel strategies — need a Connectors equivalent or are dropped. Choosin
 **Recommended default: 1.** Money that changes silently is worse than a refused input; the minor-unit migration is the non-negotiable fix, and refusing first stops new bad values entering before it.
 
 **Blast radius if wrong.** Option 3 keeps silent changes to revenue and commission figures. The migration rewrites stored sales rows, so it needs a backup, a tested rollback and the owner's go-ahead.
+
+### Q-34 — Where does the nightly hosted backup run? *(blocks S-06.03.04)*
+
+**Status:** open · Raised 2026-12-05 when S-06.03.04 was started.
+
+**Ambiguity.** `offsetx-db backup-hosted` exports, encrypts, uploads and reads back a backup, and it is tested on real PostgreSQL 16. Nothing runs it each night. Whatever runs it holds three secrets together: the database URL, the bucket credentials and the backup key.
+
+**Options.** 1. A scheduled GitHub Actions workflow in this repository, with the three secrets stored as GitHub environment secrets (free, runs even when Render sleeps, but GitHub then holds a path to customer data). 2. A cron job on the hosting platform next to the app (Render cron jobs are paid). 3. A timer inside the app's own worker (no extra service, but the free plan sleeps, so nights are missed silently).
+
+**Recommended default: 1**, with a protected GitHub environment that only the owner can change, because it is the only free option that actually runs every night, and its run history shows a missed or failed night.
+
+**Blast radius if wrong.** Option 3 gives backups that look scheduled but do not happen. Any option that stores the backup key next to the bucket credentials lets one leak read every backup.
 
 ### 2026-11-06 — S-06.03.07 install/database ownership decision
 

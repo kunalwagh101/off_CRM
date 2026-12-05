@@ -1,3 +1,9 @@
+## 2026-12-05 — Q-33 phase 1: money is refused, not rounded; S-06.03.04 started
+
+- D-577 phase 1 (owner chose Q-33 option 1): sales amounts, commission percent and monthly goals with more than 2 decimals are refused with a readable 422 that names the value, instead of being rounded silently. NaN and infinity are refused. The screens already step by 0.01, so normal use is unchanged. Test: `tests/test_sales_tracker.py`, RED 1 failed, GREEN.
+- Filed S-06.18.01 (integer minor units and per-lead currency) with a work order; two points to settle before it is READY.
+- S-06.03.04: real-PostgreSQL backup/restore suite passes locally; nightly schedule location raised as Q-34. No migration, no deployment. Rollback: revert the commit.
+
 ## 2026-12-05 — local pentest round 2: drafts, uploads, caps, provider addresses
 
 - Local-only run (no Render): fuzzed every POST/PATCH body from the OpenAPI schema on a real uvicorn server with outbound traffic cut, walked the drafts, import, distribution and provider-profile journeys, and ran the full suite on local PostgreSQL 16 as well as SQLite.

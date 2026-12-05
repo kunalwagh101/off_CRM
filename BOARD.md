@@ -31,6 +31,10 @@ does not waive READY, evidence or existing escalations. Use `develop` only.
 
 ## BACKLOG
 
+- S-06.18.01 · Sales money is stored as integer minor units
+  work_order: docs/work-orders/S-06.18.01-money-minor-units.md
+  checkpoint: 2026-12-05 owner chose Q-33 option 1. Phase 1 (refuse more than 2 decimals, D-577) is in source with tests; this story is phase 2, the migration. Two open points in the work order (currency of existing leads, commission as basis points) before READY.
+
 - S-06.01.06 · Campaigns, contacts and drafts belong to a workspace
   design: docs/architecture/CRM_TENANCY.md
   work_order: docs/work-orders/S-06.01.06-crm-tenancy.md
@@ -114,6 +118,7 @@ workspace `local` acts as the install owner with nothing asking for that.)*
 next day, `AGENTS.md` "Logging".)*
 
 - S-06.03.04 · The hosted database is backed up outside itself
+  checkpoint: 2026-12-05 started on owner instruction. Real-PostgreSQL 16 backup/restore suite tests/test_hosted_backup.py 32 passed locally (dump, encrypt, object copy, restore into empty database, equal counts, unsafe targets refused). Local S3-compatible drill not run: MinIO server is archived (410), and the backup code rightly refuses non-public endpoints, so a loopback drill would need the guard weakened. Remaining: a real private bucket and restricted keys (Q-29, owner), where the nightly job runs (Q-34, owner), retention, key custody and a recovery drill from the real bucket. BACKLOG retained.
   checkpoint: 2026-11-28 D-564 — bounded streaming recovery download, private staging, checksum and atomic no-overwrite publication; isolated 4 RED / 4 GREEN; five repository regression cases authored. Actual private S3 and recovery drill still pending.
   checkpoint: 2026-11-22 functional QA is live in the new Render workspace but uses disposable /tmp storage. Attempt to provision dedicated free PostgreSQL for off_CRM rejected by Render: cannot have more than one active free tier database; the existing free database belongs to OffsetX and was deliberately not reused. Owner-approved S3 architecture still has no actual private bucket/IAM, retention/scheduler, protected key or independent recovery drill. BACKLOG retained; no customer data or restored backup was handled.
   checkpoint: 2026-11-21 D-496: operator key output TOCTOU directory-swap test c6ac720 reproduces unsafe parent redirect in isolated old-code run; POSIX directory-fd fix adeb18f/7f182f3 committed on develop, full newest-source CI and Render QA pending. Real approved S3 bucket, key custody and independent empty-DB recovery still unverified, so BACKLOG remains.

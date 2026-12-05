@@ -2542,6 +2542,13 @@ An actual CRM-data performance panel, independent from the experimental A/B stat
 - **Dependencies:** F-06.13 campaign-sales links and existing SalesTracker. **Size:** L. **Feature specification:** `docs/features/campaign-revenue-attribution.md`.
 
 
+#### S-06.18.01 — Sales money is stored as integer minor units
+*(Filed 2026-12-05 from D-577; owner chose Q-33 option 1.)*
+- **Given** a sales amount, **when** it is saved, **then** it is stored as a whole number of the currency's minor unit with the lead's own currency, and reads back exactly.
+- **Given** existing leads, **when** the migration runs, **then** every value converts back to what was stored, or the migration stops with nothing changed.
+- **Given** leads in different currencies, **when** totals are shown, **then** each currency is totalled separately and nothing is converted.
+- **Dependencies:** D-577 phase 1 (refusal, in source). **Size:** M. **Work order:** `docs/work-orders/S-06.18.01-money-minor-units.md`.
+
 ### F-06.19 — CRM Data Quality Centre *(E-06, product feature)*
 
 **As a CRM operator**, I want a safe data-quality workbench with accurate filters, **so that** I can prioritise corrections and review potential contact-to-sales overlaps without destructive automated merges.

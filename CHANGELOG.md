@@ -1,3 +1,11 @@
+## 2026-12-05 — local pentest round 2: drafts, uploads, caps, provider addresses
+
+- Local-only run (no Render): fuzzed every POST/PATCH body from the OpenAPI schema on a real uvicorn server with outbound traffic cut, walked the drafts, import, distribution and provider-profile journeys, and ran the full suite on local PostgreSQL 16 as well as SQLite.
+- D-576 (data loss): generating drafts no longer overwrites hand-edited or approved drafts unless their contacts are named, and never rewrites queued, sending, sent or replied ones (compare-and-set on revision). The result counts `kept` and `in_flight`; the Drafts screen explains both and regenerates the selected contacts.
+- D-575: a damaged .xlsx or non-UTF-8 CSV on contact import is a readable 422, not a 500. D-578: a posting cap outside 0–200 is refused with the limit named (DD-201); every 422 for a too-large number now names the maximum. D-579: customer AI profiles cannot point the server at loopback, private, link-local or metadata addresses, on save or on call (DD-200). D-580: the approve toast says drafts failed the quality audit and what to do.
+- Open: D-577, money stored as a float, needs owner decision Q-33.
+- Tests: `tests/test_pentest_2026_12_05.py` now 19 cases; `tests/test_pacing_cap.py` and `tests/test_outreach_engine.py` updated; frontend 2 + 1 new cases. No schema change, no migration, no deployment. Rollback: revert the commit; no stored data changes shape.
+
 ## 2026-12-05 — penetration test of develop: six defects fixed test-first
 
 - Two-workspace, unauthenticated and real-uvicorn pentest of 258 API routes at 7e53a7e. Cross-workspace reads, writes and deletes of chats, projects, memory, companions, provider profiles and egress logs were refused (404/403); every non-public route answered 401 without a login; foreign Host headers 421; SES SNS envelopes need a valid AWS signature and are de-duplicated.

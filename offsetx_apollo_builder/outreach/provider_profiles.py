@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import json
 import os
 import re
+import socket
 import threading
 import uuid
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Callable, Iterable
+from urllib.parse import urlparse
 
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -23,6 +26,46 @@ PROFILE_TYPES = {
     "template_engine_http",
     "local_command",
 }
+
+
+#: The install owner's workspace. Only the owner may point a profile at this
+#: machine or its private network, e.g. Ollama on localhost (D-579).
+INSTALL_OWNER = "local"
+
+_INTERNAL_NAMES = ("localhost", ".localhost", ".local", ".internal", ".home.arpa")
+
+
+def refuse_internal_base_url(base_url: str) -> None:
+    """Refuse an address a customer could use to reach the server's own side.
+
+    A customer's profile once pointed at `http://127.0.0.1:<port>` and the
+    "Test" button made the server POST to its own private service (D-579).
+    Checked when the profile is saved and again before every call, because a
+    name can resolve differently later. A name that does not resolve now is
+    let through: the call itself will fail, and is checked again then.
+    """
+    if not base_url:
+        return
+    host = (urlparse(base_url).hostname or "").strip().lower().rstrip(".")
+    refusal = ValueError(
+        "The provider address must be a public internet address. Addresses on "
+        "this server or its private network are only for the install owner; "
+        "use your provider's public https URL."
+    )
+    if not host or host == "localhost" or host.endswith(_INTERNAL_NAMES):
+        raise refusal
+    try:
+        addresses = {ipaddress.ip_address(host)}
+    except ValueError:
+        try:
+            infos = socket.getaddrinfo(host, None)
+        except (socket.gaierror, UnicodeError, OSError):
+            return
+        addresses = {ipaddress.ip_address(info[4][0].split("%", 1)[0]) for info in infos}
+    for address in addresses:
+        mapped = getattr(address, "ipv4_mapped", None)
+        if not (mapped or address).is_global:
+            raise refusal
 
 
 def create_guarded_provider(
@@ -253,6 +296,8 @@ class ProviderProfileStore:
         }
         if not profile["name"]:
             raise ValueError("Provider profile name is required")
+        if profile["owner"] != INSTALL_OWNER:
+            refuse_internal_base_url(profile["base_url"])
         if not profile["owner"]:
             raise ValueError("Provider profile owner is required")
         if profile["data_policy"] not in DATA_POLICIES:
@@ -352,6 +397,13 @@ class ProviderProfileStore:
                 self._write_secrets(secrets)
 
     def _provider(self, profile: dict[str, Any], secrets: dict[str, str]):
+        if str(profile.get("owner", "")) != INSTALL_OWNER:
+            # Again at call time: saved before D-579, or the name now
+            # resolves somewhere private.
+            try:
+                refuse_internal_base_url(str(profile.get("base_url", "")))
+            except ValueError as exc:
+                raise ProviderError(str(exc)) from exc
         config = ProviderConfig(
             provider_type=str(profile["provider_type"]),
             model=str(profile.get("model", "")),

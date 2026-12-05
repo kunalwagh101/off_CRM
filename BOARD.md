@@ -477,6 +477,7 @@ write the code, then the evidence block.)*
   checkpoint: 2026-11-28 D-563 — meeting provider/model revocation and failure-state safety, isolated 8 RED / 9 GREEN; six real service/store cases authored (SQLite/PostgreSQL). No live audio sent or story promotion.
 - S-06.02.05 · The UI is usable by keyboard and screen reader
 - S-06.02.02 · Every endpoint authorises and validates
+  checkpoint: 2026-12-05 D-575/D-576/D-578/D-579/D-580 — local pentest round 2 (no Render): corrupt-upload 422, draft regeneration keeps edited/approved and never rewrites queued or sent drafts, posting cap refused out of range (DD-201), customer provider addresses must be public (DD-200), approve toast names the audit. RED observed per finding; tests/test_pentest_2026_12_05.py 19 passed locally, frontend 257. D-577 open (Q-33). Full CI pending.
   checkpoint: 2026-12-05 D-569/D-571/D-572/D-573/D-574 — pentest: settings status leak to customer logins, per-account login limiter (DD-199), readable unsubscribe refusal, shared spreadsheet guard in CRM export, random first session version. RED observed per finding; tests/test_pentest_2026_12_05.py 11 passed locally. Full CI pending.
   checkpoint: 2026-11-28 D-543 — hardened malformed credentials, exact public HTTP method gate, safe bounded wrapped errors and host rejection. Local old comparison TypeError reproduced; API regressions authored, CI pending.
 - S-06.02.01 · No secret may enter a model prompt

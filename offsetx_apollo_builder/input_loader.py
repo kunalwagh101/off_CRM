@@ -76,11 +76,29 @@ def _alias_lookup(columns: list[object]) -> dict[str, str]:
 
 def read_input_table(path: Path) -> pd.DataFrame:
     suffix = path.suffix.lower()
-    if suffix == ".csv":
-        return pd.read_csv(path, dtype=str, keep_default_na=False).fillna("")
-    if suffix in {".xlsx", ".xls"}:
+    if suffix not in {".csv", ".xlsx", ".xls"}:
+        raise ValueError(f"Unsupported input type: {path}. Use CSV, XLSX, or XLS.")
+    # A damaged or mislabelled file raised the reader's own error: BadZipFile
+    # gave a 500 on contact import, a KeyError a misleading 404, and a CSV in
+    # another encoding a raw codec message (D-575). Every reader failure is a
+    # ValueError with a next step; the original stays chained for the log.
+    try:
+        if suffix == ".csv":
+            return pd.read_csv(path, dtype=str, keep_default_na=False).fillna("")
         return pd.read_excel(path, dtype=str).fillna("")
-    raise ValueError(f"Unsupported input type: {path}. Use CSV, XLSX, or XLS.")
+    except UnicodeDecodeError as exc:
+        raise ValueError(
+            f"{path.name} is not UTF-8 text. Save it again as CSV UTF-8 "
+            "(or as .xlsx) and upload that file."
+        ) from exc
+    except (MemoryError, KeyboardInterrupt):
+        raise
+    except Exception as exc:  # noqa: BLE001 - every parser fault is bad input here
+        kind = "a CSV file" if suffix == ".csv" else "an Excel workbook"
+        raise ValueError(
+            f"{path.name} could not be read as {kind}: it is damaged, empty or "
+            "another format. Save it again as .xlsx or CSV UTF-8 and upload that file."
+        ) from exc
 
 
 def _valid_linkedin_url(value: str) -> str:

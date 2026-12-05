@@ -928,3 +928,19 @@ The limiter keyed on `request.client.host` and cleared the key on any successful
 The call: count failures per account (the trimmed, lower-cased username), 5 in 5 minutes, and let a success clear only its own account. The limit runs before the password check, so a 429 for an unknown name says nothing about whether it exists.
 
 Cost: one attacker can still hold one named account at 429 for 5 minutes at a time (before, every account). Password spraying across many known usernames is limited per name, not per sender. A per-sender ceiling comes back only with a configured trusted-proxy setting that yields the real client address; trusting `X-Forwarded-For` from every peer would let the sender choose its own address.
+
+### DD-200 — Refuse internal provider addresses for customers; resolve, do not pin · 2026-12-05
+
+A customer's AI profile could name `http://127.0.0.1:<port>`, and the server called it (D-579). The install owner legitimately runs Ollama on this machine, so internal addresses stay open to the `local` workspace only.
+
+The call: for every other owner, refuse a host that is `localhost`, ends `.localhost`, `.local`, `.internal` or `.home.arpa`, or is or resolves to an address that is not globally routable (loopback, private, link-local, metadata, IPv4-mapped forms). Checked on save and again before each call. A name that does not resolve at check time is let through, because the call will fail anyway and tests and offline installs must still save public names.
+
+Cost: DNS rebinding is not closed. A name can resolve public when checked and private a moment later when the HTTP client connects. Closing it means pinning the checked address into the connection (a custom transport per provider adapter), which touches every adapter in `outreach/providers.py`. The checks here stop the plain attack, which is what worked on `develop`.
+
+### DD-201 — An out-of-range posting cap is refused, not clamped · 2026-12-05
+
+`tests/test_pacing_cap.py` asserted that -4 became 0 and 9999 became 200. No decision recorded why. 0 means "no cap of mine", so -4 turned a stricter request into no limit at all (D-578).
+
+The call: the API refuses a cap outside 0–200 with a 422 that names the limit. The store keeps its clamp as a second guard for callers that are not the API. The old test now expects the refusal.
+
+Cost: a script that relied on the clamp now gets a 422 and must send a number in range.

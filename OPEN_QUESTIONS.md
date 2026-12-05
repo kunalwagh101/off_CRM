@@ -474,6 +474,18 @@ and parallel strategies — need a Connectors equivalent or are dropped. Choosin
 
 **Blast radius if wrong.** Every customer's first campaign would describe the founder's company to real prospects.
 
+### Q-33 — How are money amounts stored, and what happens to extra decimals? *(affects the sales tracker, D-577)*
+
+**Status:** open · Raised 2026-12-05 by the local penetration and integration test.
+
+**Ambiguity.** Sales money (deal value, cash collected, deposit, refund, goals) is a float in the API, the database and every sum. A lead saved with 1000.005 is stored as 1000.0 and one saved with 0.0000001 as 0.0, with no warning. Totals hide float error with `round(..., 2)`. No lead carries its own currency. The delivery rules require money as integer minor units (for example paise or cents) with an audit trail.
+
+**Options.** 1. Refuse an amount with more decimals than its currency allows (a readable 422 now), then migrate stored values to integer minor units with a currency per lead. 2. Round half-up to two decimals now and tell the user, then migrate. 3. Keep floats.
+
+**Recommended default: 1.** Money that changes silently is worse than a refused input; the minor-unit migration is the non-negotiable fix, and refusing first stops new bad values entering before it.
+
+**Blast radius if wrong.** Option 3 keeps silent changes to revenue and commission figures. The migration rewrites stored sales rows, so it needs a backup, a tested rollback and the owner's go-ahead.
+
 ### 2026-11-06 — S-06.03.07 install/database ownership decision
 
 Owner selected one hosted database per application install. A second independent install must be refused rather than sharing migration choices or customer state. Persistent install identity and explicit recovery/move procedure are required; losing an ephemeral local directory must not silently create a different owner or transfer a claim. No customer database has been changed by recording this decision.

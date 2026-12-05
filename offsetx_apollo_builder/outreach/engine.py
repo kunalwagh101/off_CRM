@@ -467,6 +467,8 @@ class OutreachEngine:
             raise ValueError("Unknown draft stages: " + ", ".join(unknown))
         generated = 0
         blocked = 0
+        kept = 0
+        in_flight = 0
         failures: list[dict[str, str]] = []
         with self._lock:
             expert = self.expert_for_workspace(workspace_id)
@@ -490,12 +492,23 @@ class OutreachEngine:
                             original_subject=original_subject,
                             campaign_id=campaign_id,
                         )
-                        self.store.save_draft(str(contact["id"]), draft)
-                        generated += 1
-                        if not draft.audit.sendable:
-                            blocked += 1
+                        # Owner edits and approvals survive a bulk run; only
+                        # contacts the owner chose are regenerated over them.
+                        # Queued and sent drafts are never rewritten (D-576).
+                        _, outcome = self.store.save_draft(
+                            str(contact["id"]), draft, replace_owner_work=bool(requested_ids)
+                        )
+                        if outcome == "written":
+                            generated += 1
+                            if not draft.audit.sendable:
+                                blocked += 1
+                        elif outcome == "kept":
+                            kept += 1
+                        else:
+                            in_flight += 1
                         if stage == INITIAL:
-                            original_subject = draft.subject
+                            stored = self.store.get_draft(str(contact["id"]), INITIAL) if outcome != "written" else None
+                            original_subject = str(stored["subject"]) if stored else draft.subject
                     except Exception as exc:
                         failures.append(
                             {
@@ -504,7 +517,10 @@ class OutreachEngine:
                                 "error": str(exc),
                             }
                         )
-            result = {"generated": generated, "blocked": blocked, "failures": failures}
+            result = {
+                "generated": generated, "blocked": blocked, "kept": kept,
+                "in_flight": in_flight, "failures": failures,
+            }
             provider_audit = getattr(provider, "last_run", None)
             if provider_audit:
                 result["provider_audit"] = provider_audit

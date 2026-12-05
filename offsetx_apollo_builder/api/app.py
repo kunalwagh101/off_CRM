@@ -1375,6 +1375,12 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
                     and type(context.get("ge")) in (int, float)
                     and context["ge"] == 0):
                 message = "Input should be greater than or equal to 0"
+            # A schema's upper bound is a constant in schemas.py, never request
+            # text, so it is safe to name; "above the allowed maximum" left the
+            # owner guessing what number would pass (D-578).
+            elif (kind == "less_than_equal" and isinstance(context, dict)
+                    and type(context.get("le")) is int):
+                message = f"Use {context['le']} or less"
             errors.append({
                 "location": location,
                 "message": message,

@@ -929,10 +929,12 @@ class DistributionAccountCreateBody(StrictModel):
     platform: str = Field(default="", max_length=80)
     handle: str = Field(default="", max_length=500)
     label: str = Field(default="", max_length=200)
-    daily_cap: int = Field(default=0, strict=True)
+    # 0 means "no cap of mine"; the store used to turn -5 into that silently
+    # and cut 500 to 200, so the owner's number is checked here instead (D-578).
+    daily_cap: int = Field(default=0, ge=0, le=200, strict=True)
 
 class DistributionAccountUpdateBody(StrictModel):
-    daily_cap: int | None = Field(default=None, strict=True)
+    daily_cap: int | None = Field(default=None, ge=0, le=200, strict=True)
     label: str | None = Field(default=None, max_length=200)
     enabled: bool | None = Field(default=None, strict=True)
 

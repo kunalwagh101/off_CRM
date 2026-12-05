@@ -1,3 +1,11 @@
+## 2026-12-05 — local pentest round 2 (no Render)
+
+- Scope: schema-driven fuzz of every POST/PATCH body on a real local uvicorn server with outbound traffic cut, plus drafts, contact import, distribution and provider-profile journeys; full suite also run on local PostgreSQL 16.
+- Fixed test-first: D-575 corrupt upload 500, D-576 draft regeneration overwrote edited/approved drafts and rewrote queued ones (data loss), D-578 posting cap silently rewritten (DD-201), D-579 customer provider profile could make the server call internal addresses (DD-200), D-580 approve toast had no next step.
+- Open: D-577 money stored as float, owner decision Q-33, filed under F-06.18. DNS rebinding not closed (DD-200).
+- Held: `local_command` provider type cannot be saved through the API; provider `extra` reaches only the caller's own provider; PostgreSQL `dist_metrics` counters are bigint.
+- No schema migration, no deployment. Full local suites and GitHub Actions on this commit were still running at commit time; see the next entry or the run for counts.
+
 ## 2026-12-05 — develop penetration test and fixes
 
 - Scope: unit, integration, two-workspace isolation, unauthenticated route sweep and real-uvicorn proxy tests against all 258 API routes at 7e53a7e (`develop` is the newest branch; the two newer-dated side branches hold only commits already absorbed in develop or older feature work).

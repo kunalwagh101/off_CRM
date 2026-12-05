@@ -4,7 +4,7 @@ import { Badge, Button, Field, Modal, PageHeader, Panel, Progress, StatePanel } 
 import { useApp } from "../context";
 import { stageLabel, useResource } from "../hooks";
 import type { AIProvidersPayload, Draft, Paginated } from "../types";
-import { DraftGenerationMode, DraftProviderSetup, connectedDraftProviders, canSubmitDraftMode, generationOutcome, type GenerationResult } from "./DraftGeneration";
+import { DraftGenerationMode, DraftProviderSetup, connectedDraftProviders, canSubmitDraftMode, approvalOutcome, contactsToRegenerate, generationOutcome, type GenerationResult } from "./DraftGeneration";
 import { Loadable, NoCampaign, statusTone } from "./shared";
 
 export default function Drafts() {
@@ -45,7 +45,7 @@ export default function Drafts() {
       const result = await api.post<GenerationResult>(
         `/campaigns/${campaignId}/drafts/generate`,
         {
-          campaign_contact_ids: [],
+          campaign_contact_ids: contactsToRegenerate(drafts.data?.items ?? [], selected),
           stages: ["initial", "followup1", "followup2"],
           use_connectors: useConnectors
         },
@@ -78,7 +78,8 @@ export default function Drafts() {
         `/campaigns/${campaignId}/drafts/approve`,
         { draft_ids: [...selected], stages: [] }
       );
-      notify(`${result.approved} drafts approved${result.blocked ? `, ${result.blocked} blocked` : ""}`, result.blocked ? "info" : "success");
+      const outcome = approvalOutcome(result);
+      notify(outcome.message, outcome.tone);
       setSelected(new Set());
       drafts.reload();
     } catch (error) {
@@ -230,6 +231,7 @@ export default function Drafts() {
           {providers.error ? <p role="alert">{providers.error} <Button type="button" onClick={providers.reload}>Reload Connectors</Button></p> : null}
           {generationError ? <p role="alert" tabIndex={-1}>{generationError}</p> : null}
           <div className="form-note"><strong>Human review remains mandatory.</strong><span>Generated output is re-audited. Missing sources, invented fields and unsafe language stay blocked.</span></div>
+          <div className="form-note"><strong>{selected.size ? `Regenerates the contacts of the ${selected.size} selected draft${selected.size === 1 ? "" : "s"}.` : "Edited and approved drafts are kept."}</strong><span>{selected.size ? "Their edits and approvals are replaced. Queued and sent emails never change." : "To replace them, select those drafts first. Queued and sent emails never change."}</span></div>
           <div className="modal-actions"><Button type="button" tone="ghost" onClick={() => setGenerationOpen(false)}>Cancel</Button><Button type="submit" busy={busy === "generate"} disabled={!canSubmitDraftMode(providerType, connected)}>Generate drafts</Button></div>
         </form>
       </Modal>

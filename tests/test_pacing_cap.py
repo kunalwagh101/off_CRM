@@ -143,12 +143,20 @@ def test_a_cap_can_be_set_at_connect_time_or_changed_afterwards(client):
 
 
 def test_a_cap_is_bounded_rather_than_trusted(client):
-    account = _account(client)
-    for given, want in ((-4, 0), (9999, 200)):
-        body = client.patch(
+    """Out of range is refused with the limit named, never rewritten (D-578).
+
+    -4 used to become 0, which means "no cap of mine": the opposite of what
+    the owner typed. The store still clamps as a second guard.
+    """
+    account = _account(client, daily_cap=4)
+    for given in (-4, 9999):
+        refused = client.patch(
             f"/api/v1/distribution/accounts/{account['id']}", json={"daily_cap": given}
-        ).json()
-        assert body["daily_cap"] == want
+        )
+        assert refused.status_code == 422
+    assert "200" in refused.json()["detail"]
+    kept = client.get("/api/v1/distribution/accounts").json()["items"]
+    assert [item["daily_cap"] for item in kept if item["id"] == account["id"]] == [4]
 
 
 def test_reconnecting_an_account_does_not_wipe_its_cap(client):

@@ -69,7 +69,7 @@ def test_sequence_send_daily_cap_and_reply_stop(tmp_path):
     }
 
     generated = engine.generate_drafts(campaign_id)
-    assert generated == {"generated": 6, "blocked": 0, "failures": []}
+    assert generated == {"generated": 6, "blocked": 0, "kept": 0, "in_flight": 0, "failures": []}
     assert engine.approve_drafts(campaign_id, stages=["initial"]) == {
         "approved": 2,
         "blocked": 0,

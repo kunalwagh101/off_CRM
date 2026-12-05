@@ -1070,25 +1070,55 @@ class OutreachStore:
 
     # Draft lifecycle
 
-    def save_draft(self, campaign_contact_id: str, draft: DraftContent) -> str:
+    #: A draft in these states is part of a send, or its send outcome is
+    #: still being reviewed. Regeneration never rewrites it (D-576).
+    DRAFT_STATES_NEVER_REGENERATED = frozenset(
+        {"queued", "sending", "sent", "send_failed_review", "cancelled_reply"}
+    )
+
+    def save_draft(
+        self, campaign_contact_id: str, draft: DraftContent, *, replace_owner_work: bool = False
+    ) -> tuple[str, str]:
+        """Write a generated draft. Return its id and what happened to it.
+
+        The outcome is "written", "kept" (an owner-edited or approved draft,
+        left as it is unless `replace_owner_work`) or "in_flight" (queued,
+        sending, sent, under send review, or changed while this ran). A bulk
+        regeneration replaced every edit and approval, and rewrote drafts the
+        email worker had already queued (D-576).
+        """
         existing = self._row(
             "SELECT * FROM drafts WHERE campaign_contact_id = ? AND stage = ?",
             (campaign_contact_id, draft.stage),
         )
         now = to_utc_iso()
-        if existing and existing.get("sent_at"):
-            return str(existing["id"])
         if existing:
             draft_id = str(existing["id"])
+            status = str(existing.get("approval_status") or "")
+            if existing.get("sent_at") or status in self.DRAFT_STATES_NEVER_REGENERATED:
+                return draft_id, "in_flight"
+            try:
+                meta = json.loads(existing.get("generation_meta_json") or "{}")
+            except (TypeError, ValueError):
+                meta = {}
+            owner_work = status == "approved" or (
+                isinstance(meta, dict) and meta.get("last_modified_by") == "human"
+            )
+            if owner_work and not replace_owner_work:
+                return draft_id, "kept"
+            protected = ",".join("?" for _ in self.DRAFT_STATES_NEVER_REGENERATED)
             with self.transaction() as conn:
-                conn.execute(
-                    """
+                # Only the revision read above: a worker that queued it, or an
+                # owner who edited it, since then wins (compare-and-set).
+                changed = conn.execute(
+                    f"""
                     UPDATE drafts SET variant_id = ?, template_id = ?, subject = ?, body = ?,
                         quality_score = ?, sendable = ?, audit_json = ?, retrieval_refs_json = ?,
                         generation_meta_json = ?,
                         approval_status = 'pending', approved_at = NULL, sending_started_at = NULL,
                         send_error = '', revision = revision + 1, updated_at = ?
-                    WHERE id = ?
+                    WHERE id = ? AND revision = ? AND sent_at IS NULL
+                      AND approval_status NOT IN ({protected})
                     """,
                     (
                         draft.variant_id,
@@ -1102,9 +1132,11 @@ class OutreachStore:
                         json.dumps(draft.generation_meta, ensure_ascii=False, default=str),
                         now,
                         draft_id,
+                        int(existing["revision"]),
+                        *sorted(self.DRAFT_STATES_NEVER_REGENERATED),
                     ),
-                )
-            return draft_id
+                ).rowcount
+            return draft_id, ("written" if changed == 1 else "in_flight")
         draft_id = str(uuid.uuid4())
         with self.transaction() as conn:
             conn.execute(
@@ -1139,7 +1171,7 @@ class OutreachStore:
                 """,
                 (now, campaign_contact_id),
             )
-        return draft_id
+        return draft_id, "written"
 
     def get_draft(self, campaign_contact_id: str, stage: str) -> dict[str, Any] | None:
         return self._row(

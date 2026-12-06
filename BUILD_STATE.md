@@ -1,3 +1,10 @@
+## 2026-12-06 — S-06.03.06 store 1 of 7: sent-mail recall is hosted
+
+- Built: on a hosted install the recall index (redacted sent mail, reply flag, forget choices) lives in the hosted database. PostgreSQL uses a generated `tsvector` column (DD-204); local installs keep FTS5. Workspace-guarded upsert refuses cross-workspace takeover, also under a real two-instance race. Hosted start refuses an unmigrated `ai_recall.db`; `offsetx-db import-content --kind recall` moves it archive-first.
+- Cold review (fresh agent) found D-582 close/write deadlock (high), D-583, D-584 (import left deleted text in free pages, every kind), D-585; all fixed RED then GREEN. D-586: the previous handoff broke a guard test, so CI was red on `develop` before this work; fixed. D-587/D-588 open, low.
+- Evidence at `bd46d4f`: tests/test_hosted_recall.py 19; local full suite with PostgreSQL 16 3929 passed/0 failed/28 skipped; before this story on SQLite 3713 passed/1 failed (D-586). GitHub Actions run 47694758357: 5/5 jobs green, py3.12 3726 passed, PostgreSQL job 3849 passed, verifier "OK — the board matches the repository". Locally the verifier fails only the two Chromium checks that refuse root (this container runs as root).
+- Not done: 6 stores left (Notion link, privacy requests, crawler, prospecting files, Gmail token, media and outboxes). No customer index migrated. Branch `claude/ecstatic-cray-4x9l9l` is not yet merged into `develop`. No Render use.
+
 ## 2026-12-06 — nightly backup job installed in off_CRM (not yet running)
 
 - Owner chose option B: `off_CRM` private, job in this repository (DD-203). The job refuses to run while the repository is not private.

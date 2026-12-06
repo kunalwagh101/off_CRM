@@ -10,6 +10,8 @@
 
 **Next story (recommended): S-06.03.06 — Every other store has a decided home.** Media, outboxes, posts, routines, meetings and more still live on a disk that is wiped on every restart: customer data loss, the top production risk after backups. Work order `docs/work-orders/S-06.03.06-store-homes.md`. Take one store at a time as a whole vertical slice (RED test on real PostgreSQL → hosted home → restart survival → workspace isolation → docs). Local PostgreSQL 16 for tests: `OFF_CRM_TEST_POSTGRES_URL=postgresql://postgres@127.0.0.1:55432/postgres` (start it if a new container has none).
 
+**Progress 2026-12-06 (later):** S-06.03.06 is IN_PROGRESS. Store 1 of 7, sent-mail recall, is hosted and verified (`BUILD_STATE.md` top entry); the work is on branch `claude/ecstatic-cray-4x9l9l`, to be merged into `develop`. Next store, one at a time and test-first: Gmail token or Notion link (both are secrets: encrypt with the existing install key, prove refresh and revocation), then privacy requests, crawler, prospecting files, media and outboxes (media needs the owner's storage decision). A clean container needs `git fetch --unshallow` and `npm run build --prefix frontend` before the verifier, and the two Chromium checks refuse root; GitHub's quality job runs them.
+
 **Owner style:** address the owner as "Major"; you are "Captain". Simple Indian English, short sentences, verdict first, then why, then next step. Be a critical reviewer: say "I disagree" when the plan is weak, explain every option fully before asking a decision.
 
 ---

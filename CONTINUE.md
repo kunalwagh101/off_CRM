@@ -1,6 +1,6 @@
 # Current development handoff — 2026-12-06
 
-**This section overrides everything below it.** Branch `develop` only (AGENTS.md). **No Render**: no deploy, probe or account use — the owner said Render is not working; test locally and on GitHub Actions only. Mode for the next session: **TASK/NEXT under the dev-prompt discipline** — test-first (show RED, then GREEN), minimal scope with total depth, every finding in `DEFECT_LOG.md`, every non-obvious call in `DECISIONS.md`, board updated and `scripts/verify_board.py` green before each commit, honest split between implemented / verified / deployed.
+**This section overrides everything below it.** Active branch: `develop` only (AGENTS.md). **No Render**: no deploy, probe or account use — the owner said Render is not working; test locally and on GitHub Actions only. Mode for the next session: **TASK/NEXT under the dev-prompt discipline** — test-first (show RED, then GREEN), minimal scope with total depth, every finding in `DEFECT_LOG.md`, every non-obvious call in `DECISIONS.md`, board updated and `scripts/verify_board.py` green before each commit, honest split between implemented / verified / deployed.
 
 **Where things stand (HEAD b7ec67f6):**
 - 2026-12-05/06 pentest rounds fixed D-569–D-576, D-578–D-581 test-first; full suite 3713 passed on SQLite, 3794 on local PostgreSQL 16, GitHub Actions 5/5 green.

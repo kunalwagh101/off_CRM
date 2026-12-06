@@ -365,3 +365,85 @@ def test_import_moves_local_recall_into_postgres(pg_target, tmp_path, monkeypatc
     archive = tmp_path / "private" / "recall.sqlite"
     assert _import(source, archive) == 0
     _check_imported(pg_target, source, archive, tmp_path / "app")
+
+
+# ── cold-review findings (D-582 to D-585) ──────────────────────────────────
+
+
+def _close_during_writes(target: str, folder: Path) -> None:
+    """D-582: close() during a hosted write deadlocked both threads."""
+    index = SentMailIndex(folder / "ai_recall.db", database_target=target)
+    stop = threading.Event()
+    failures: list[BaseException] = []
+
+    def writer(n: int) -> None:
+        i = 0
+        while not stop.is_set():
+            i += 1
+            try:
+                _index(index, _message(f"w{n}-{i}", "Pallets", "loop"), "alpha")
+                index.forget_message(f"w{n}-{i}", workspace_id="alpha")
+            except BaseException as exc:  # a closed-then-reopened write may fail; it must not hang
+                failures.append(exc)
+
+    def closer() -> None:
+        for _ in range(60):
+            index.close()
+
+    workers = [threading.Thread(target=writer, args=(n,), daemon=True) for n in range(3)]
+    for worker in workers:
+        worker.start()
+    closing_thread = threading.Thread(target=closer, daemon=True)
+    closing_thread.start()
+    closing_thread.join(timeout=20)
+    stop.set()
+    for worker in workers:
+        worker.join(timeout=20)
+    hung = [t for t in [closing_thread, *workers] if t.is_alive()]
+    assert not hung, "close() and a write waited on each other forever"
+    index.close()
+
+
+def test_hosted_recall_close_during_writes_does_not_hang(tmp_path):
+    _close_during_writes(str(tmp_path / "shared.db"), tmp_path / "app")
+
+
+@pg_only
+def test_postgres_recall_close_during_writes_does_not_hang(pg_target, tmp_path):
+    _close_during_writes(pg_target, tmp_path / "app")
+
+
+def test_zero_byte_local_recall_file_does_not_block_hosted_start(tmp_path):
+    """D-583: an empty file holds no rows, so there is nothing to migrate."""
+    from offsetx_apollo_builder.db.content_import import check_local_content
+
+    (tmp_path / "ai_recall.db").write_bytes(b"")
+    check_local_content(tmp_path)
+
+
+def test_import_leaves_no_redacted_text_in_the_source_file(tmp_path, monkeypatch):
+    """D-584: deleted rows stayed readable in the source file's free pages."""
+    monkeypatch.setenv("OFFSETX_DATABASE_URL", str(tmp_path / "hosted.db"))
+    monkeypatch.setenv("OFFSETX_SECRETS_KEY", Fernet.generate_key().decode())
+    source = tmp_path / "local" / "ai_recall.db"
+    local = SentMailIndex(source)
+    for n in range(40):
+        _index(local, _message(f"s-{n}", "Quote", "Zanzibarquokka cargo " * 20), "alpha")
+    local.close()
+    assert _import(source, tmp_path / "private" / "recall.sqlite") == 0
+    for path in source.parent.glob("ai_recall.db*"):
+        assert b"Zanzibarquokka" not in path.read_bytes(), path.name
+
+
+def test_import_finishes_for_a_source_without_the_search_table(tmp_path, monkeypatch):
+    """D-585: a source lacking sent_mail_fts failed every retry after the hosted commit."""
+    import sqlite3
+
+    monkeypatch.setenv("OFFSETX_DATABASE_URL", str(tmp_path / "hosted.db"))
+    monkeypatch.setenv("OFFSETX_SECRETS_KEY", Fernet.generate_key().decode())
+    source = _local_source(tmp_path / "local")
+    with sqlite3.connect(source) as conn:
+        conn.execute("DROP TABLE sent_mail_fts")
+    assert _import(source, tmp_path / "private" / "recall.sqlite") == 0
+    with sqlite3.connect(source) as conn:
+        assert conn.execute("SELECT count(*) FROM sent_mail").fetchone()[0] == 0

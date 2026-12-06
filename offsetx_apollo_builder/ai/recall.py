@@ -42,7 +42,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
-from ..db.connection import Database, open_database
+from ..db.connection import Database, is_postgres_url, open_database
 from ..db.schema import ensure_schema
 from .payload import EgressRequest
 from .tiers import DataClass
@@ -368,6 +368,10 @@ class SentMailIndex:
         # picks up an environment variable and writes into hosted data.
         self.database_target = str(database_target) if database_target else None
         self._database: Database | None = None
+        # Guards only opening and detaching the hosted database. A write never
+        # takes it mid-transaction, and close() never holds it while it waits
+        # for a write to finish: holding both in turn deadlocked (D-582).
+        self._hosted_lock = threading.Lock()
         if self.database_target is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
@@ -382,9 +386,10 @@ class SentMailIndex:
 
     @property
     def connection(self) -> sqlite3.Connection | Database:
+        if self.database_target is not None:
+            # Inside _write, keep using the database that began the transaction.
+            return getattr(self._local, "transaction", None) or self._hosted()
         with self._connection_lock:
-            if self.database_target is not None:
-                return self._hosted()
             connection = getattr(self._local, "connection", None)
             if connection is None or getattr(self._local, "generation", -1) != self._generation:
                 connection = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
@@ -398,20 +403,21 @@ class SentMailIndex:
 
     def _hosted(self) -> Database:
         """The hosted database, opened once. Never a local fallback."""
-        if self._database is None:
-            database = open_database(self.database_target)
-            try:
-                ensure_recall_schema(database)
-            except BaseException:
-                database.close()
-                raise
-            self._database = database
-        return self._database
+        with self._hosted_lock:
+            if self._database is None:
+                database = open_database(self.database_target)
+                try:
+                    ensure_recall_schema(database)
+                except BaseException:
+                    database.close()
+                    raise
+                self._database = database
+            return self._database
 
     @property
     def _fts5(self) -> bool:
         """SQLite keeps a separate FTS5 table. PostgreSQL searches a column."""
-        return self.database_target is None or self._hosted().name != "postgres"
+        return self.database_target is None or not is_postgres_url(self.database_target)
 
     def _initialise(self) -> None:
         if self.database_target is not None:
@@ -423,8 +429,13 @@ class SentMailIndex:
     @contextmanager
     def _write(self):
         if self.database_target is not None:
-            with self._hosted().transaction() as database:
-                yield database
+            database = self._hosted()
+            with database.transaction():
+                self._local.transaction = database
+                try:
+                    yield database
+                finally:
+                    self._local.transaction = None
             return
         # sqlite's autocommit context does not begin a transaction. Hold the
         # ownership check, canonical row and FTS mutation under one writer fence.
@@ -439,10 +450,12 @@ class SentMailIndex:
                 raise
 
     def close(self) -> None:
+        with self._hosted_lock:
+            database, self._database = self._database, None
+        if database is not None:
+            # Waits for a write in progress to finish, holding no lock of ours.
+            database.close()
         with self._connection_lock:
-            if self._database is not None:
-                self._database.close()
-                self._database = None
             for connection in self._connections:
                 connection.close()
             self._connections.clear()

@@ -196,6 +196,10 @@ def check_local_content(root: Path):
         source = root / filename
         if not source.exists() and not source.is_symlink():
             continue
+        # A zero-byte file is a database that was never written: no rows, and
+        # no schema the importer could read. It blocked every hosted start (D-583).
+        if not source.is_symlink() and source.is_file() and source.stat().st_size == 0:
+            continue
         try:
             if source.is_symlink() or not source.is_file():
                 raise ContentImportError("Invalid source")
@@ -354,7 +358,12 @@ def _clear_source(source, expected, digest, layout):
                 raise ContentImportError(
                     "Local content changed during migration; source retained"
                 )
-            if 'sent_mail' in layout:
+            has_search = local.execute(
+                "SELECT 1 FROM sqlite_master WHERE name = ?", (RECALL_SEARCH,)
+            ).fetchone()
+            # The search table is optional in the source; a missing one failed
+            # every retry after the hosted copy had committed (D-585).
+            if 'sent_mail' in layout and has_search:
                 # Emptying sent_mail alone would leave the redacted text in
                 # the search table. 'optimize' drops the deleted terms too.
                 local.execute(f'DELETE FROM "{RECALL_SEARCH}"')
@@ -365,3 +374,7 @@ def _clear_source(source, expected, digest, layout):
         except BaseException:
             local.rollback()
             raise
+        # The rows are gone and the archive holds them. Rewrite the file so no
+        # free page or write-ahead log still carries their text (D-584).
+        local.execute("VACUUM")
+        local.execute("PRAGMA wal_checkpoint(TRUNCATE)")

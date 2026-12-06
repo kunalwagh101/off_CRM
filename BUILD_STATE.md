@@ -1,3 +1,8 @@
+## 2026-12-06 — nightly backup job installed in off_CRM (not yet running)
+
+- Owner chose option B: `off_CRM` private, job in this repository (DD-203). The job refuses to run while the repository is not private.
+- This session cannot change repository settings (create repository, visibility, environments: GitHub proxy 403). Owner steps: make private, `backup` environment with two secrets, promote `develop` to `main`, first manual run. Then CI minutes become limited (about 40 pushes a month).
+
 ## 2026-12-05 — nightly backup job built (S-06.03.04, not yet running)
 
 - Hosting: free-tier Neon PostgreSQL for now, no S3 bucket (owner). Interim backup: nightly GitHub Actions job in a private repository (Q-34, DD-202); `off_CRM` is public, so the job must not run here.

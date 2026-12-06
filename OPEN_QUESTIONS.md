@@ -488,7 +488,7 @@ and parallel strategies — need a Connectors equivalent or are dropped. Choosin
 
 ### Q-34 — Where does the nightly hosted backup run? *(blocks S-06.03.04)*
 
-**Status:** answered 2026-12-05: **option 1, GitHub Actions**. Built as `docs/ops/nightly-backup.yml`; it must run in a PRIVATE repository because `off_CRM` is public (DD-202). Where that private repository lives is the owner's next call. · Raised 2026-12-05 when S-06.03.04 was started. Owner update the same day: no bucket for now (Q-29), so the destination is also open; an interim destination that needs no new account is proposed in the reply of 2026-12-05.
+**Status:** answered 2026-12-05: **option 1, GitHub Actions**. Built as `docs/ops/nightly-backup.yml`; it must run in a PRIVATE repository because `off_CRM` is public (DD-202). 2026-12-06: the owner chose to make `off_CRM` private and run it there for now (DD-203); a separate repository later. · Raised 2026-12-05 when S-06.03.04 was started. Owner update the same day: no bucket for now (Q-29), so the destination is also open; an interim destination that needs no new account is proposed in the reply of 2026-12-05.
 
 **Ambiguity.** `offsetx-db backup-hosted` exports, encrypts, uploads and reads back a backup, and it is tested on real PostgreSQL 16. Nothing runs it each night. Whatever runs it holds three secrets together: the database URL, the bucket credentials and the backup key.
 

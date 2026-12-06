@@ -952,3 +952,11 @@ The owner chose a nightly GitHub Actions job (Q-34) while no bucket exists (Q-29
 The call: the job is a template, `docs/ops/nightly-backup.yml`, installed in a private repository holding only that job. It checks out `off_CRM` at `main`, so only owner-promoted code runs next to the secrets. A test fails if it is ever installed under this repository's `.github/workflows`. Each backup is restored into an empty database in the same run and every table count compared before the file is kept.
 
 Cost: one more repository to own, and GitHub holds the database URL and the backup key together, so a takeover of that repository reads every backup. Retention is 14 days, bounded by the free artifact quota. Making `off_CRM` private instead would also work, but would need the owner to promote `develop` to `main` before any schedule runs, and the code repository's collaborators would then reach the secrets' environment.
+
+### DD-203 — The nightly backup runs in off_CRM itself, guarded to private only · 2026-12-06
+
+Supersedes DD-202's location. The owner asked for a separate private repository, but this session's GitHub access is limited to `off_CRM` and refuses to create repositories, change visibility or create environments ("not permitted through this proxy"). The owner then chose to make `off_CRM` private and run the job there, and to create a separate repository later.
+
+The call: the job is installed as `.github/workflows/nightly-backup.yml`, identical to `docs/ops/nightly-backup.yml` (a test keeps them equal). Its first step asks GitHub for the repository's visibility and stops unless it is `private`, so a wrong order of setup steps cannot publish a backup.
+
+Cost, told to the owner before the choice: a private repository on GitHub Free gets 2,000 Actions minutes a month, and each push to `develop` uses about 50, so CI stops after about 40 pushes a month. Render must read the code through its GitHub app. Stars and watchers are lost on going private. The repository's collaborators can reach the `backup` environment's workflow, so only `main` may use it.

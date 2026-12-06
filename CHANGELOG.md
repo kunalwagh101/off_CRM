@@ -1,3 +1,8 @@
+## 2026-12-06 — nightly backup job installed, private-only
+
+- `.github/workflows/nightly-backup.yml` installed in `off_CRM` (DD-203). Its first step stops the run unless the repository is private, because a public repository's artifacts are downloadable by anyone. It runs only from `main`, so nothing runs until the owner promotes `develop`, makes the repository private and adds the `backup` environment's two secrets (`docs/ops/NIGHTLY_BACKUP.md`).
+- Tests: `tests/test_nightly_backup_workflow.py` now checks the installed job equals the reviewed template and that the private-only step comes first. No migration, no deployment. Rollback: delete the workflow file.
+
 ## 2026-12-05 — S-06.03.04: nightly encrypted backup job (interim, no bucket)
 
 - New `offsetx-db backup-hosted-file --output-dir DIR`: one consistent, encrypted PostgreSQL snapshot written as a new 0600 file, complete or not at all. Restore is the existing `offsetx-db restore-hosted`.

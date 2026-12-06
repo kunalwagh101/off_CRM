@@ -18,10 +18,19 @@ def _job() -> tuple[dict, dict]:
     return workflow, workflow["jobs"]["backup"]
 
 
-def test_it_is_not_installed_in_this_public_repository():
-    # An artifact of a public repository is downloadable by any GitHub user.
-    installed = list((ROOT / ".github" / "workflows").glob("*"))
-    assert not any("backup-hosted" in path.read_text(encoding="utf-8") for path in installed)
+def test_the_installed_job_is_the_reviewed_template():
+    installed = ROOT / ".github" / "workflows" / "nightly-backup.yml"
+    assert installed.read_text(encoding="utf-8") == TEMPLATE.read_text(encoding="utf-8")
+
+
+def test_it_refuses_to_run_unless_the_repository_is_private():
+    # An artifact of a public repository is downloadable by any GitHub user,
+    # and this repository was public when the job was installed (DD-203).
+    _, job = _job()
+    first = job["steps"][0]
+    assert "visibility" in first["run"] and '!= "private"' in first["run"]
+    assert "exit 1" in first["run"]
+    assert all("secrets." not in str(value) for value in first.get("env", {}).values())
 
 
 def test_it_runs_nightly_with_least_privilege():

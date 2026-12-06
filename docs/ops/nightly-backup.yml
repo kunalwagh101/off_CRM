@@ -1,10 +1,11 @@
 # Nightly encrypted backup of the hosted PostgreSQL (S-06.03.04, Q-34).
 #
-# A TEMPLATE, deliberately not under .github/workflows: `kunalwagh101/off_CRM`
-# is public, and an artifact of a public repository can be downloaded by any
-# GitHub user. Install it only in a PRIVATE repository, as
-# .github/workflows/nightly-backup.yml on that repository's default branch
-# (GitHub runs schedules only from there). Setup: docs/ops/NIGHTLY_BACKUP.md.
+# Installed in `kunalwagh101/off_CRM` as .github/workflows/nightly-backup.yml
+# (owner chose this over a separate repository, DD-203); this file is the
+# reviewed source, and a test keeps the two identical. An artifact of a PUBLIC
+# repository can be downloaded by any GitHub user, so the first step stops the
+# job unless the repository is private. GitHub runs schedules only from the
+# default branch (`main`). Setup: docs/ops/NIGHTLY_BACKUP.md.
 #
 # Each night: dump a consistent snapshot, encrypt it with OFFSETX_BACKUP_KEY,
 # restore it into an empty throwaway database and compare every table's row
@@ -43,6 +44,15 @@ jobs:
       OFFSETX_DATABASE_URL: ${{ secrets.OFFSETX_DATABASE_URL }}
       OFFSETX_BACKUP_KEY: ${{ secrets.OFFSETX_BACKUP_KEY }}
     steps:
+      - name: Refuse to run in a public repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          visibility=$(gh api "repos/${{ github.repository }}" --jq .visibility)
+          if [ "$visibility" != "private" ]; then
+            echo "::error::This repository is $visibility. Artifacts of a non-private repository can be downloaded by others, so no backup was made. Make it private first (docs/ops/NIGHTLY_BACKUP.md)."
+            exit 1
+          fi
       - name: Stop early if the two secrets are missing
         run: |
           if [ -z "$OFFSETX_DATABASE_URL" ] || [ -z "$OFFSETX_BACKUP_KEY" ]; then

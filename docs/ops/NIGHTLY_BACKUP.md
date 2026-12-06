@@ -4,12 +4,19 @@ Until the owner has an S3 bucket, the nightly backup is an encrypted file kept
 for 14 days as a GitHub Actions artifact. The job is
 [`nightly-backup.yml`](nightly-backup.yml).
 
-## Why it does not run in `off_CRM` itself
+## Where it runs
 
-`kunalwagh101/off_CRM` is **public**. Any GitHub user can download the
-artifacts of a public repository. The file is encrypted, but customer data
-would then wait in public for the day the key leaks. So the job goes in a
-**private** repository, with nothing in it except this job.
+In `off_CRM` itself, as `.github/workflows/nightly-backup.yml` (owner's call,
+DD-203). The repository was **public** when the job was installed, and any
+GitHub user can download a public repository's artifacts. So the job's first
+step asks GitHub for the repository's visibility and **stops unless it is
+private**. Nothing is dumped while that step is red.
+
+Cost of a private `off_CRM`: GitHub Free gives private repositories 2,000
+Actions minutes a month, and one push to `develop` uses about 50 (five test
+jobs). That is about 40 pushes a month before CI stops until the next month.
+A separate private repository holding only this job avoids that; the owner
+plans to create one later.
 
 ## What it does each night
 
@@ -22,22 +29,29 @@ would then wait in public for the day the key leaks. So the job goes in a
 4. Keeps the file for 14 days. If only step 3 failed, the file is still kept,
    named `UNVERIFIED`, and the run is red.
 
-## Setup (about 5 minutes, owner only)
+## Setup (about 10 minutes, owner only)
 
-1. **Make the key.** On your own computer, in a private terminal:
+A cloud Claude session cannot change repository settings (GitHub refuses
+them through its proxy), so these are done by the owner.
+
+1. **Make the repository private.** `off_CRM` → Settings → General → Danger
+   Zone → Change visibility → Private. Check Render still deploys afterwards:
+   it must read the code through its GitHub app, not as a public repository.
+2. **Make the key.** On your own computer, in a private terminal:
    `uv run offsetx-db new-backup-key --output ~/offcrm-backup.key`. Copy the
    key into your password manager. **Without it, no backup can ever be
-   opened.** Then delete the file.
-2. **Make the private repository** (or ask Claude to): any name, private.
-   Put `nightly-backup.yml` in it as `.github/workflows/nightly-backup.yml` on
-   its default branch.
-3. In that repository: Settings → Environments → New environment → `backup`.
-   Under "Deployment branches", allow only the default branch. Do not add
+   opened.** GitHub never shows a secret again, so GitHub is not your copy.
+   Then delete the file.
+3. Settings → Environments → New environment → `backup`. Under "Deployment
+   branches and tags", choose selected branches and add `main`. Do not add
    required reviewers: a scheduled run would then wait for approval every night.
 4. In the `backup` environment, add two secrets:
    `OFFSETX_DATABASE_URL` = the Neon connection string (the one Render uses),
-   `OFFSETX_BACKUP_KEY` = the key from step 1.
-5. Actions → nightly-backup → Run workflow. Check it goes green and an
+   `OFFSETX_BACKUP_KEY` = the key from step 2.
+5. **Promote `develop` to `main`.** GitHub runs schedules and the "Run
+   workflow" button only from the default branch, and the job uses only
+   `main`'s code.
+6. Actions → nightly-backup → Run workflow. Check it goes green and an
    artifact named `offcrm-backup-…` appears.
 
 ## Restore
@@ -58,5 +72,7 @@ would then wait in public for the day the key leaks. So the job goes in a
   the private repository's environment can read backups. Keep it to the owner.
 - A schedule can be delayed or skipped by GitHub under load. A missed night
   has no red run, so look at the run list now and then.
+- Moving the job to its own private repository later: copy the same file
+  there, set up steps 3–4 there, and delete it from `off_CRM`.
 - When a bucket exists (Q-29), `offsetx-db backup-hosted` replaces step 4 of
   "What it does"; the rest stays.

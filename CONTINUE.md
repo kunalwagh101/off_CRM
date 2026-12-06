@@ -1,3 +1,19 @@
+# Current development handoff — 2026-12-06
+
+**This section overrides everything below it.** Branch `develop` only (AGENTS.md). **No Render**: no deploy, probe or account use — the owner said Render is not working; test locally and on GitHub Actions only. Mode for the next session: **TASK/NEXT under the dev-prompt discipline** — test-first (show RED, then GREEN), minimal scope with total depth, every finding in `DEFECT_LOG.md`, every non-obvious call in `DECISIONS.md`, board updated and `scripts/verify_board.py` green before each commit, honest split between implemented / verified / deployed.
+
+**Where things stand (HEAD b7ec67f6):**
+- 2026-12-05/06 pentest rounds fixed D-569–D-576, D-578–D-581 test-first; full suite 3713 passed on SQLite, 3794 on local PostgreSQL 16, GitHub Actions 5/5 green.
+- Q-33 answered (option 1): money with more than 2 decimals is refused; the integer-minor-unit migration is **S-06.18.01** (BACKLOG; two owner points in its work order: currency of old leads, commission as basis points).
+- Hosting: free-tier **Neon PostgreSQL**, no S3 bucket (Q-29 deferred). **S-06.03.04** nightly backup is built and installed as `.github/workflows/nightly-backup.yml`, guarded to run only in a private repository (DD-203). It is **not running**: the owner must make `off_CRM` private, add the `backup` environment and two secrets, and promote `develop` to `main` (`docs/ops/NIGHTLY_BACKUP.md`). The owner plans a separate private backup repo later; then move the job there and make `off_CRM` public again (CI minutes).
+- A cloud session **cannot change GitHub settings** (create repository, visibility, environments, secrets: proxy 403). Do not retry; hand those steps to the owner.
+
+**Next story (recommended): S-06.03.06 — Every other store has a decided home.** Media, outboxes, posts, routines, meetings and more still live on a disk that is wiped on every restart: customer data loss, the top production risk after backups. Work order `docs/work-orders/S-06.03.06-store-homes.md`. Take one store at a time as a whole vertical slice (RED test on real PostgreSQL → hosted home → restart survival → workspace isolation → docs). Local PostgreSQL 16 for tests: `OFF_CRM_TEST_POSTGRES_URL=postgresql://postgres@127.0.0.1:55432/postgres` (start it if a new container has none).
+
+**Owner style:** address the owner as "Major"; you are "Captain". Simple Indian English, short sentences, verdict first, then why, then next step. Be a critical reviewer: say "I disagree" when the plan is weak, explain every option fully before asking a decision.
+
+---
+
 # Current development handoff — 2026-11-22
 
 **Active branch: `develop`. The live GitHub branch, BOARD.md and verified Render deployments override every historical note below. Never push to `main` or change customer data as part of QA.**

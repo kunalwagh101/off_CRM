@@ -25,6 +25,7 @@ from ..imagery.store import SCHEMA as IMAGERY, LARGE_INTEGER_COLUMNS as IMAGE_CO
 from ..ai.tools import (SCHEMA as TOOLS, LARGE_INTEGER_COLUMNS as TOOL_COUNTERS, ToolError, validate_tool_name,
     validate_repository_url, validate_commit_sha, validate_image, validate_command)
 from ..ai.errors import PolicyViolation
+from ..ai.recall import SQLITE_SCHEMA as RECALL, ensure_recall_schema
 from ..outreach.backup import restore_pending
 from ..outreach.workspace_lock import WorkspaceLock
 from .hosted import HostedStorage
@@ -39,6 +40,7 @@ COUNTERS = {
     "imagery": IMAGE_COUNTERS,
     "distribution": POST_COUNTERS,
     "trends": TREND_COUNTERS,
+    "recall": {},
 }
 
 STORES = {
@@ -48,7 +50,17 @@ STORES = {
     "imagery": ("imagery.db", IMAGERY),
     "distribution": ("distribution.db", POSTS),
     "trends": ("trends.db", TRENDS),
+    "recall": ("ai_recall.db", RECALL),
 }
+
+#: Recall's FTS5 search table and its shadow tables. They are rebuilt from
+#: sent_mail on a SQLite target and do not exist on PostgreSQL, so they are
+#: never copied; they are emptied with the source rows they index.
+RECALL_SEARCH = "sent_mail_fts"
+
+
+def _recall_search_tables(tables):
+    return {table for table in tables if table.startswith(RECALL_SEARCH)}
 
 
 class ContentImportError(ValueError):
@@ -59,7 +71,9 @@ def _layout(kind):
     try:
         schema = STORES[kind][1]
     except KeyError:
-        raise ContentImportError("Choose imagery, distribution, trends, routines, meetings or tools") from None
+        raise ContentImportError(
+            "Choose imagery, distribution, trends, routines, meetings, tools or recall"
+        ) from None
     with closing(sqlite3.connect(":memory:")) as sample:
         sample.executescript(schema)
         tables = [
@@ -71,6 +85,7 @@ def _layout(kind):
         return {
             table: tuple(r[1] for r in sample.execute(f'PRAGMA table_info("{table}")'))
             for table in tables
+            if kind != "recall" or table not in _recall_search_tables(tables)
         }
 
 
@@ -100,6 +115,8 @@ def _source_rows(connection, layout):
             actual = {r[1] for r in connection.execute(f'PRAGMA table_info("{table}")')}
             if actual != set(PROFILES[table]):
                 raise ContentImportError('Local companion columns are unsupported; preserve the full tool source')
+    if 'sent_mail' in layout:
+        extra = _recall_search_tables(found)
     if found - extra != set(layout):
         raise ContentImportError("Local content schema is unsupported; preserve it")
     for table, columns in layout.items():
@@ -285,9 +302,12 @@ def import_content(source: Path, hosted: HostedStorage, archive: Path, *, kind: 
         database = hosted.connection
         # Trusted repository schema only; execute statements individually so
         # SQLite's executescript cannot commit a migration transaction early.
-        ensure_initial_sql_schema(
-            database, kind, STORES[kind][1], large_integer_columns=COUNTERS[kind]
-        )
+        if kind == "recall":
+            ensure_recall_schema(database)
+        else:
+            ensure_initial_sql_schema(
+                database, kind, STORES[kind][1], large_integer_columns=COUNTERS[kind]
+            )
         with hosted.exclusive():
             if kind == 'tools' and database.name == 'postgres':
                 database.execute("SET LOCAL lock_timeout='5s'")
@@ -311,6 +331,11 @@ def import_content(source: Path, hosted: HostedStorage, archive: Path, *, kind: 
                         )
                         for row in expected[table]:
                             database.execute(sql, row)
+                    if kind == "recall" and database.name != "postgres":
+                        database.execute(
+                            "INSERT INTO sent_mail_fts (subject, body, message_id, workspace_id)"
+                            " SELECT subject, body, message_id, workspace_id FROM sent_mail"
+                        )
                 if _hosted_rows(database, layout) != expected:
                     raise ContentImportError(
                         "Hosted content reconciliation failed; source retained"
@@ -329,6 +354,11 @@ def _clear_source(source, expected, digest, layout):
                 raise ContentImportError(
                     "Local content changed during migration; source retained"
                 )
+            if 'sent_mail' in layout:
+                # Emptying sent_mail alone would leave the redacted text in
+                # the search table. 'optimize' drops the deleted terms too.
+                local.execute(f'DELETE FROM "{RECALL_SEARCH}"')
+                local.execute(f"INSERT INTO {RECALL_SEARCH}({RECALL_SEARCH}) VALUES('optimize')")
             for table in reversed(tuple(layout)):
                 local.execute(f'DELETE FROM "{table}"')
             local.commit()

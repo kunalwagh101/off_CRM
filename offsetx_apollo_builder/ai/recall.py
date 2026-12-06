@@ -42,6 +42,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
+from ..db.connection import Database, open_database
+from ..db.schema import ensure_schema
 from .payload import EgressRequest
 from .tiers import DataClass
 
@@ -88,6 +90,82 @@ _GENERIC_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 #: vanish — dates carry real meaning in outreach mail.
 _PHONE_RE = re.compile(r"(?<![\w.])\+?\d[\d\s().-]{6,}\d(?!\w)")
 _MIN_PHONE_DIGITS = 9
+
+
+#: Local installs, and a SQLite file named as the hosted target. FTS5 is a
+#: SQLite feature, so the search index is a second table kept in step on write.
+SQLITE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS sent_mail (
+    message_id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL DEFAULT 'local',
+    campaign_id TEXT NOT NULL DEFAULT '',
+    campaign_contact_id TEXT NOT NULL DEFAULT '',
+    template_id TEXT NOT NULL DEFAULT '',
+    variant_id TEXT NOT NULL DEFAULT '',
+    stage TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    route TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    got_reply INTEGER NOT NULL DEFAULT 0,
+    sent_at TEXT NOT NULL DEFAULT '',
+    indexed_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS sent_mail_workspace
+    ON sent_mail(workspace_id, sent_at DESC);
+CREATE INDEX IF NOT EXISTS sent_mail_contact
+    ON sent_mail(campaign_contact_id);
+CREATE VIRTUAL TABLE IF NOT EXISTS sent_mail_fts USING fts5(
+    subject,
+    body,
+    message_id UNINDEXED,
+    workspace_id UNINDEXED,
+    tokenize='porter unicode61'
+);
+"""
+
+#: A hosted PostgreSQL. The search vector is a generated column, so a write or
+#: a forget cannot leave it out of step with the row. The 'english' stemmer is
+#: the closest match to SQLite's porter tokenizer; ranking uses ts_rank, not
+#: bm25, so result order can differ between a local and a hosted install.
+POSTGRES_SCHEMA = """
+CREATE TABLE IF NOT EXISTS sent_mail (
+    message_id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL DEFAULT 'local',
+    campaign_id TEXT NOT NULL DEFAULT '',
+    campaign_contact_id TEXT NOT NULL DEFAULT '',
+    template_id TEXT NOT NULL DEFAULT '',
+    variant_id TEXT NOT NULL DEFAULT '',
+    stage TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    route TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    got_reply INTEGER NOT NULL DEFAULT 0,
+    sent_at TEXT NOT NULL DEFAULT '',
+    indexed_at TEXT NOT NULL DEFAULT '',
+    search tsvector GENERATED ALWAYS AS (
+        to_tsvector('english', subject || ' ' || body)
+    ) STORED
+);
+CREATE INDEX IF NOT EXISTS sent_mail_workspace ON sent_mail(workspace_id, sent_at DESC);
+CREATE INDEX IF NOT EXISTS sent_mail_contact ON sent_mail(campaign_contact_id);
+CREATE INDEX IF NOT EXISTS sent_mail_search ON sent_mail USING GIN (search)
+"""
+
+
+def _run_statements(database: Database, script: str) -> None:
+    # One statement at a time inside ensure_schema's transaction. sqlite3's
+    # executescript commits first, which would end that transaction (D-377).
+    for statement in script.split(";"):
+        if statement.strip():
+            database.execute(statement)
+
+
+def ensure_recall_schema(database: Database) -> None:
+    """Create the recall tables in a hosted database. The importer uses it too."""
+    script = POSTGRES_SCHEMA if database.name == "postgres" else SQLITE_SCHEMA
+    ensure_schema(database, "ai_recall", [lambda target: _run_statements(target, script)])
 
 
 def _redact_phones(text: str) -> str:
@@ -284,9 +362,14 @@ class SentMailIndex:
     :meth:`recall_request`.
     """
 
-    def __init__(self, path: Path | str) -> None:
+    def __init__(self, path: Path | str, *, database_target: str | None = None) -> None:
         self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        # Explicit only, as for the AI context: a local install or a test never
+        # picks up an environment variable and writes into hosted data.
+        self.database_target = str(database_target) if database_target else None
+        self._database: Database | None = None
+        if self.database_target is None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._local = threading.local()
         self._connection_lock = threading.RLock()
@@ -298,8 +381,10 @@ class SentMailIndex:
     # ── storage ────────────────────────────────────────────────────────────
 
     @property
-    def connection(self) -> sqlite3.Connection:
+    def connection(self) -> sqlite3.Connection | Database:
         with self._connection_lock:
+            if self.database_target is not None:
+                return self._hosted()
             connection = getattr(self._local, "connection", None)
             if connection is None or getattr(self._local, "generation", -1) != self._generation:
                 connection = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
@@ -311,42 +396,36 @@ class SentMailIndex:
                 self._connections.add(connection)
             return connection
 
+    def _hosted(self) -> Database:
+        """The hosted database, opened once. Never a local fallback."""
+        if self._database is None:
+            database = open_database(self.database_target)
+            try:
+                ensure_recall_schema(database)
+            except BaseException:
+                database.close()
+                raise
+            self._database = database
+        return self._database
+
+    @property
+    def _fts5(self) -> bool:
+        """SQLite keeps a separate FTS5 table. PostgreSQL searches a column."""
+        return self.database_target is None or self._hosted().name != "postgres"
+
     def _initialise(self) -> None:
+        if self.database_target is not None:
+            self._hosted()
+            return
         with self._lock:
-            self.connection.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS sent_mail (
-                    message_id TEXT PRIMARY KEY,
-                    workspace_id TEXT NOT NULL DEFAULT 'local',
-                    campaign_id TEXT NOT NULL DEFAULT '',
-                    campaign_contact_id TEXT NOT NULL DEFAULT '',
-                    template_id TEXT NOT NULL DEFAULT '',
-                    variant_id TEXT NOT NULL DEFAULT '',
-                    stage TEXT NOT NULL DEFAULT '',
-                    category TEXT NOT NULL DEFAULT '',
-                    route TEXT NOT NULL DEFAULT '',
-                    subject TEXT NOT NULL DEFAULT '',
-                    body TEXT NOT NULL DEFAULT '',
-                    got_reply INTEGER NOT NULL DEFAULT 0,
-                    sent_at TEXT NOT NULL DEFAULT '',
-                    indexed_at TEXT NOT NULL DEFAULT ''
-                );
-                CREATE INDEX IF NOT EXISTS sent_mail_workspace
-                    ON sent_mail(workspace_id, sent_at DESC);
-                CREATE INDEX IF NOT EXISTS sent_mail_contact
-                    ON sent_mail(campaign_contact_id);
-                CREATE VIRTUAL TABLE IF NOT EXISTS sent_mail_fts USING fts5(
-                    subject,
-                    body,
-                    message_id UNINDEXED,
-                    workspace_id UNINDEXED,
-                    tokenize='porter unicode61'
-                );
-                """
-            )
+            self.connection.executescript(SQLITE_SCHEMA)
 
     @contextmanager
     def _write(self):
+        if self.database_target is not None:
+            with self._hosted().transaction() as database:
+                yield database
+            return
         # sqlite's autocommit context does not begin a transaction. Hold the
         # ownership check, canonical row and FTS mutation under one writer fence.
         with self._lock:
@@ -361,6 +440,9 @@ class SentMailIndex:
 
     def close(self) -> None:
         with self._connection_lock:
+            if self._database is not None:
+                self._database.close()
+                self._database = None
             for connection in self._connections:
                 connection.close()
             self._connections.clear()
@@ -414,10 +496,11 @@ class SentMailIndex:
             ).fetchone()
             if existing is not None and existing['workspace_id'] != workspace_id:
                 raise ValueError('This indexed message belongs to another workspace')
-            self.connection.execute(
-                "DELETE FROM sent_mail_fts WHERE message_id = ?", (message_id,)
-            )
-            self.connection.execute(
+            if self._fts5:
+                self.connection.execute(
+                    "DELETE FROM sent_mail_fts WHERE message_id = ?", (message_id,)
+                )
+            cursor = self.connection.execute(
                 """
                 INSERT INTO sent_mail (
                     message_id, workspace_id, campaign_id, campaign_contact_id,
@@ -430,6 +513,7 @@ class SentMailIndex:
                     subject = excluded.subject,
                     body = excluded.body,
                     indexed_at = excluded.indexed_at
+                WHERE sent_mail.workspace_id = excluded.workspace_id
                 """,
                 (
                     message_id,
@@ -448,11 +532,17 @@ class SentMailIndex:
                     _now(),
                 ),
             )
-            self.connection.execute(
-                "INSERT INTO sent_mail_fts (subject, body, message_id, workspace_id)"
-                " VALUES (?, ?, ?, ?)",
-                (subject, body, message_id, workspace_id),
-            )
+            # Two hosted instances can both pass the check above for one id.
+            # The guarded upsert then changes nothing for the loser: refuse
+            # rather than report success for a row another workspace owns.
+            if cursor.rowcount == 0:
+                raise ValueError('This indexed message belongs to another workspace')
+            if self._fts5:
+                self.connection.execute(
+                    "INSERT INTO sent_mail_fts (subject, body, message_id, workspace_id)"
+                    " VALUES (?, ?, ?, ?)",
+                    (subject, body, message_id, workspace_id),
+                )
         return record
 
     def archive_send(
@@ -587,6 +677,10 @@ class SentMailIndex:
         Nothing here contacts a provider, and the rows returned are the redacted
         ones — there is no un-redacted copy to return.
         """
+        if not self._fts5:
+            return self._search_postgres(
+                query, workspace_id=workspace_id, limit=limit, replied_only=replied_only
+            )
         expression = self._match_expression(query)
         if not expression:
             return []
@@ -602,6 +696,29 @@ class SentMailIndex:
             LIMIT ?
             """,
             (expression, workspace_id, int(bool(replied_only)), max(1, int(limit))),
+        ).fetchall()
+        return [self._to_recalled(row) for row in rows]
+
+    def _search_postgres(
+        self, query: str, *, workspace_id: str, limit: int, replied_only: bool
+    ) -> list[Recalled]:
+        # The same word list as FTS5, joined with websearch "or". That parser
+        # never raises on odd input, and the regex leaves it no quote or minus
+        # to read as an operator, so typed syntax stays text.
+        words = [w for w in re.findall(r"[\w']+", str(query or ""), flags=re.UNICODE) if len(w) > 1]
+        if not words:
+            return []
+        rows = self.connection.execute(
+            """
+            SELECT s.*, ts_rank(s.search, q) AS rank
+            FROM sent_mail s, websearch_to_tsquery('english', ?) AS q
+            WHERE s.search @@ q
+              AND s.workspace_id = ?
+              AND (? = 0 OR s.got_reply = 1)
+            ORDER BY rank DESC, s.sent_at DESC
+            LIMIT ?
+            """,
+            (" or ".join(words), workspace_id, int(bool(replied_only)), max(1, int(limit))),
         ).fetchall()
         return [self._to_recalled(row) for row in rows]
 
@@ -661,11 +778,12 @@ class SentMailIndex:
 
     def forget_message(self, message_id: str, *, workspace_id: str = "local") -> int:
         with self._write():
-            self.connection.execute(
-                "DELETE FROM sent_mail_fts WHERE message_id IN "
-                "(SELECT message_id FROM sent_mail WHERE message_id = ? AND workspace_id = ?)",
-                (str(message_id), workspace_id),
-            )
+            if self._fts5:
+                self.connection.execute(
+                    "DELETE FROM sent_mail_fts WHERE message_id IN "
+                    "(SELECT message_id FROM sent_mail WHERE message_id = ? AND workspace_id = ?)",
+                    (str(message_id), workspace_id),
+                )
             cursor = self.connection.execute(
                 "DELETE FROM sent_mail WHERE message_id = ? AND workspace_id = ?",
                 (str(message_id), workspace_id),
@@ -675,11 +793,12 @@ class SentMailIndex:
     def forget_contact(self, campaign_contact_id: str, *, workspace_id: str = "local") -> int:
         """Forget this workspace's indexed mail to a person, including FTS."""
         with self._write():
-            self.connection.execute(
-                "DELETE FROM sent_mail_fts WHERE message_id IN "
-                "(SELECT message_id FROM sent_mail WHERE campaign_contact_id = ? AND workspace_id = ?)",
-                (str(campaign_contact_id), workspace_id),
-            )
+            if self._fts5:
+                self.connection.execute(
+                    "DELETE FROM sent_mail_fts WHERE message_id IN "
+                    "(SELECT message_id FROM sent_mail WHERE campaign_contact_id = ? AND workspace_id = ?)",
+                    (str(campaign_contact_id), workspace_id),
+                )
             cursor = self.connection.execute(
                 "DELETE FROM sent_mail WHERE campaign_contact_id = ? AND workspace_id = ?",
                 (str(campaign_contact_id), workspace_id),
@@ -688,10 +807,11 @@ class SentMailIndex:
 
     def clear(self, *, workspace_id: str = "local") -> int:
         with self._write():
-            self.connection.execute(
-                "DELETE FROM sent_mail_fts WHERE message_id IN "
-                "(SELECT message_id FROM sent_mail WHERE workspace_id = ?)", (workspace_id,),
-            )
+            if self._fts5:
+                self.connection.execute(
+                    "DELETE FROM sent_mail_fts WHERE message_id IN "
+                    "(SELECT message_id FROM sent_mail WHERE workspace_id = ?)", (workspace_id,),
+                )
             cursor = self.connection.execute("DELETE FROM sent_mail WHERE workspace_id = ?", (workspace_id,))
         return cursor.rowcount
 

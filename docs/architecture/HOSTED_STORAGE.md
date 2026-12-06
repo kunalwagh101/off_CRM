@@ -228,7 +228,7 @@ are wiped — so the owner's numbers are still to be taken.
 | Products and plans | the GTM engine's products, plans and reviews | SQLite file | follows `OFFSETX_DATABASE_URL` already |
 | CRM | campaigns, contacts, drafts, sends, replies, delivery jobs | SQLite file (`OFFSETX_OUTREACH_DB`) | hosted database — `S-06.03.03` |
 | Template results | what each template sent and how it did | SQLite file | hosted database — `S-06.03.06` (AI context) |
-| Sent-mail recall | the index of sent mail drafts learn from | SQLite file | not decided — `S-06.03.06` |
+| Sent-mail recall | the index of sent mail drafts learn from | SQLite file | hosted database — `S-06.03.06` (redacted sent mail and forget choices) |
 | Tools and companions | registered tools, run receipts and companion profiles | SQLite file | hosted database — `S-06.03.06` (pins, runs, profiles and procedures) |
 | Agent routines | routines and their runs | SQLite file and trace files | hosted database — `S-06.03.06` (routines/runs/leases; trace files remain local) |
 | Meeting transcripts | uploaded meetings' transcripts | SQLite file | hosted database — `S-06.03.06` |

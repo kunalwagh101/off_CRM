@@ -1,3 +1,10 @@
+## 2026-12-06 — S-06.03.06 store 1: sent-mail recall lives in the hosted database
+
+- On a hosted install the sent-mail recall index (redacted sent emails, the "got a reply" flag and the owner's forget choices) is kept in the hosted database, not in a local file wiped on restart. PostgreSQL uses its own full-text search (DD-204); local installs are unchanged.
+- A hosted start refuses an old local `ai_recall.db` that still has rows. Move it with `offsetx-db import-content --kind recall` (archive first, then copy, then empty the source).
+- A write that would give one workspace's indexed email to another workspace is refused, also when two hosted instances race.
+- Tests: `tests/test_hosted_recall.py` (14, five need `OFF_CRM_TEST_POSTGRES_URL`). Migration: new `sent_mail` table in the hosted database, created on first start. Rollback: see the work order.
+
 ## 2026-12-06 — nightly backup job installed, private-only
 
 - `.github/workflows/nightly-backup.yml` installed in `off_CRM` (DD-203). Its first step stops the run unless the repository is private, because a public repository's artifacts are downloadable by anyone. It runs only from `main`, so nothing runs until the owner promotes `develop`, makes the repository private and adds the `backup` environment's two secrets (`docs/ops/NIGHTLY_BACKUP.md`).

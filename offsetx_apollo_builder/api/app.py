@@ -831,7 +831,10 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             resolved.data_dir / "ai_context.db",
             database_target=hosted.target if hosted is not None else None,
         )
-        app.state.ai_recall = SentMailIndex(resolved.data_dir / "ai_recall.db")
+        app.state.ai_recall = SentMailIndex(
+            resolved.data_dir / "ai_recall.db",
+            database_target=hosted.target if hosted is not None else None,
+        )
         app.state.engine = _attach_products(
             OutreachEngine(
                 crm,

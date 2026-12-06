@@ -745,7 +745,7 @@ def main(argv: list[str] | None = None) -> int:
     context.set_defaults(func=_cmd_import_context)
 
     content_import = sub.add_parser("import-content", help="archive and migrate local content metadata")
-    content_import.add_argument("--kind", choices=("imagery", "distribution", "trends", "routines", "meetings", "tools"), required=True)
+    content_import.add_argument("--kind", choices=("imagery", "distribution", "trends", "routines", "meetings", "tools", "recall"), required=True)
     content_import.add_argument("--source", required=True)
     content_import.add_argument("--archive", required=True)
     content_import.add_argument("--yes", action="store_true")

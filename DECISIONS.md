@@ -960,3 +960,11 @@ Supersedes DD-202's location. The owner asked for a separate private repository,
 The call: the job is installed as `.github/workflows/nightly-backup.yml`, identical to `docs/ops/nightly-backup.yml` (a test keeps them equal). Its first step asks GitHub for the repository's visibility and stops unless it is `private`, so a wrong order of setup steps cannot publish a backup.
 
 Cost, told to the owner before the choice: a private repository on GitHub Free gets 2,000 Actions minutes a month, and each push to `develop` uses about 50, so CI stops after about 40 pushes a month. Render must read the code through its GitHub app. Stars and watchers are lost on going private. The repository's collaborators can reach the `backup` environment's workflow, so only `main` may use it.
+
+### DD-204 — Hosted sent-mail recall searches with PostgreSQL's own full-text index, not FTS5 · 2026-12-06
+
+`S-06.03.06`, the "Sent-mail recall" store. FTS5 (SQLite's full-text search) does not exist on PostgreSQL. The obvious shortcut was to call the index disposable, because `POST /ai/recall/rebuild` can refill it from the CRM. That was rejected: a rebuild brings back every email the owner chose to forget, and it resets the "got a reply" flag. Both are owner choices, not cache.
+
+The call: on a hosted PostgreSQL the same `sent_mail` table holds a generated `tsvector` column with a GIN index, and search uses `websearch_to_tsquery('english', …)` over the same word list FTS5 gets. A generated column cannot drift from its row, so a forget needs no second delete. Local installs, and a SQLite file named as the hosted target, keep FTS5 unchanged. The upsert now changes a row only when the workspace matches, and refuses when it changes nothing, so two hosted instances cannot hand one workspace's row to another. An old local index moves with the existing archive-first `offsetx-db import-content --kind recall`, not a new importer.
+
+Cost: ranking differs. SQLite orders by `bm25`, PostgreSQL by `ts_rank`, so the same search can list the same emails in a different order on a hosted install. The stemmers differ slightly (`porter` against `english`). Nothing reads the score except the order. Reversal is cheap while no hosted install holds recall rows; after that it needs a copy back through the importer.

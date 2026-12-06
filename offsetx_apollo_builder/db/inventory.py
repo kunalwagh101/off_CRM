@@ -94,7 +94,8 @@ STORES: tuple[StoredThing, ...] = (
         "Template results", "what each template sent and how it did", ("ai_context.db*",), SQLITE, "hosted database — `S-06.03.06` (AI context)", "ai_context",
     ),
     StoredThing(
-        "Sent-mail recall", "the index of sent mail drafts learn from", ("ai_recall.db*",), SQLITE, LATER, "ai_recall",
+        "Sent-mail recall", "the index of sent mail drafts learn from", ("ai_recall.db*",), SQLITE,
+        "hosted database — `S-06.03.06` (redacted sent mail and forget choices)", "ai_recall",
     ),
     StoredThing(
         "Tools and companions", "registered tools, run receipts and companion profiles", ("ai_tools.db*",), SQLITE, "hosted database — `S-06.03.06` (pins, runs, profiles and procedures)", "ai_tools",

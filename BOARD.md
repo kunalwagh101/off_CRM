@@ -136,15 +136,6 @@ next day, `AGENTS.md` "Logging".)*
 
 *(Filed 2026-10-02 from the inventory, `S-06.03.01`: stores with no phase.)*
 
-- S-06.03.06 · Every other store has a decided home
-  checkpoint: 2026-11-05 D-379 full ToolRegistry logical SHA-256 in archive reconciliation (15ca74f5) and new tests/test_companion_import.py cases; exact-module isolated SQLite 13 PASS using hosted/lock stubs, source Git blob 3e4b942. Evidence docs/evidence/2026-11-05-companion-cutover-isolated-red-green.md. Full application/PG tests NOT RUN; remains BACKLOG.
-
-  checkpoint: 2026-11-05 additional operator import of older local companion profiles/procedures (db/companion_import.py, offsetx-db import-companions); private full SQLite archive, exact source/hosted row checks, explicit --yes, refuses non-durable tool grants and preserves tool rows. D-377 SQLite executescript transaction bug discovered by isolated RED (3 failed/5 passed), fixed e601f34/4b98b63, 11 isolated SQLite tests PASS on exact module blob (stubs for hosted/writer); evidence docs/evidence/2026-11-05-companion-cutover-isolated-red-green.md. Added tests/test_companion_import.py and disposable PG Dockerfile.review gate. THIS IS NOT FULL REAL TEST EXECUTION. All unhosted stores and actual Render/PG/penetration/recovery still block this story; remains BACKLOG, not DONE.
-
-  work_order: docs/work-orders/S-06.03.06-store-homes.md
-  design: docs/architecture/HOSTED_STORAGE.md
-  checkpoint: 2026-11-05 build-ahead: app now binds companion profiles and on-demand skills to hosted SQL through HostedStorage.exclusive, preserving local tool registry semantics (e254aa6/6500874/377653f); old local profile differences trigger a fail-closed cutover check f6d3ed4. Restart/dual-instance/disposable PostgreSQL test source tests/test_hosted_companion_profiles.py, Dockerfile.review gate updated. NO TEST EXECUTION OR POSTGRES QA observed. Other tools, agent traces, recall, imagery, outboxes, meetings and file persistence still unresolved; remains BACKLOG, no DONE.
-
 *(Filed 2026-10-03 from the fresh-context review of `S-06.03.03`, finding 10.)*
 
 *(Filed 2026-09-23 for `D-128`: it needs CI runners first, `S-06.02.18`.
@@ -177,6 +168,16 @@ it waited on finishes — that is a manual step and nobody was doing it.)*
 
 
 ## IN_PROGRESS
+
+- S-06.03.06 · Every other store has a decided home
+  checkpoint: 2026-12-06 pulled to IN_PROGRESS on the owner's order (one store at a time, local and GitHub Actions only, no Render). Store 1 of 7, Sent-mail recall: hosted SQL home (tsvector on PostgreSQL, DD-204), workspace-guarded upsert, startup refusal of an unmigrated ai_recall.db and `import-content --kind recall`. tests/test_hosted_recall.py RED 11 failed then 4 more importer RED, GREEN 14 passed on SQLite + local PostgreSQL 16. Full suite, CI and cold review recorded below when run. Notion, privacy requests, crawler, prospecting files, Gmail token and media/outboxes still have no home: not DONE.
+  checkpoint: 2026-11-05 D-379 full ToolRegistry logical SHA-256 in archive reconciliation (15ca74f5) and new tests/test_companion_import.py cases; exact-module isolated SQLite 13 PASS using hosted/lock stubs, source Git blob 3e4b942. Evidence docs/evidence/2026-11-05-companion-cutover-isolated-red-green.md. Full application/PG tests NOT RUN; remains BACKLOG.
+
+  checkpoint: 2026-11-05 additional operator import of older local companion profiles/procedures (db/companion_import.py, offsetx-db import-companions); private full SQLite archive, exact source/hosted row checks, explicit --yes, refuses non-durable tool grants and preserves tool rows. D-377 SQLite executescript transaction bug discovered by isolated RED (3 failed/5 passed), fixed e601f34/4b98b63, 11 isolated SQLite tests PASS on exact module blob (stubs for hosted/writer); evidence docs/evidence/2026-11-05-companion-cutover-isolated-red-green.md. Added tests/test_companion_import.py and disposable PG Dockerfile.review gate. THIS IS NOT FULL REAL TEST EXECUTION. All unhosted stores and actual Render/PG/penetration/recovery still block this story; remains BACKLOG, not DONE.
+
+  work_order: docs/work-orders/S-06.03.06-store-homes.md
+  design: docs/architecture/HOSTED_STORAGE.md
+  checkpoint: 2026-11-05 build-ahead: app now binds companion profiles and on-demand skills to hosted SQL through HostedStorage.exclusive, preserving local tool registry semantics (e254aa6/6500874/377653f); old local profile differences trigger a fail-closed cutover check f6d3ed4. Restart/dual-instance/disposable PostgreSQL test source tests/test_hosted_companion_profiles.py, Dockerfile.review gate updated. NO TEST EXECUTION OR POSTGRES QA observed. Other tools, agent traces, recall, imagery, outboxes, meetings and file persistence still unresolved; remains BACKLOG, no DONE.
 
 
 - S-06.02.23 · Re-check the 7 September production audit on `develop`

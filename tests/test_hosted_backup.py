@@ -548,3 +548,131 @@ def test_download_bounds_and_atomic_no_overwrite(tmp_path, kind):
         assert remote.visible is False
         assert remote.body.closed
     assert not list(tmp_path.glob(".offcrm-download-*"))
+
+
+# ── S-06.03.04 interim: an encrypted backup written to a file (Q-34) ────────
+
+
+def _fake_snapshot(payload: bytes = b"PGDMP-plain-customer-row", fail: bool = False):
+    def write(output, database_url, key, *, maximum_bytes):
+        Path(output).write_bytes(b"partial " + payload)
+        if fail:
+            raise backup.HostedBackupError("PostgreSQL export failed; no backup was published")
+        _envelope(Path(output), key, {"version": 1, "counts": {'["public","t"]': 2}}, payload)
+        return {'["public","t"]': 2}
+    return write
+
+
+def test_file_export_publishes_one_new_private_ciphertext(tmp_path, monkeypatch, backup_key):
+    monkeypatch.setattr(backup, "_write_encrypted_snapshot", _fake_snapshot())
+    out = tmp_path / "nightly"
+    out.mkdir()
+    result = backup.export_to_file("postgresql://u:p@db.example.com/crm", out, key=backup_key)
+    saved = Path(result["path"])
+    assert saved.parent == out and saved.name.endswith(".offcrm.enc")
+    assert [p.name for p in out.iterdir()] == [saved.name]  # no temporary left behind
+    assert oct(saved.stat().st_mode & 0o777) == "0o600"
+    assert b"customer-row" not in saved.read_bytes()
+    assert result["sha256"] == backup._sha256(saved) and result["tables"] == 1
+    assert result["encrypted_bytes"] == saved.stat().st_size
+
+
+def test_failed_file_export_leaves_nothing_to_mistake_for_a_backup(tmp_path, monkeypatch, backup_key):
+    monkeypatch.setattr(backup, "_write_encrypted_snapshot", _fake_snapshot(fail=True))
+    out = tmp_path / "nightly"
+    out.mkdir()
+    with pytest.raises(backup.HostedBackupError, match="no backup was published"):
+        backup.export_to_file("postgresql://u:p@db.example.com/crm", out, key=backup_key)
+    assert list(out.iterdir()) == []
+
+
+def test_file_export_refuses_a_missing_or_linked_directory(tmp_path, monkeypatch, backup_key):
+    monkeypatch.setattr(backup, "_write_encrypted_snapshot", _fake_snapshot())
+    with pytest.raises(backup.HostedBackupError, match="existing directory"):
+        backup.export_to_file("postgresql://u:p@db.example.com/crm", tmp_path / "nope", key=backup_key)
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real, target_is_directory=True)
+    with pytest.raises(backup.HostedBackupError, match="existing directory"):
+        backup.export_to_file("postgresql://u:p@db.example.com/crm", link, key=backup_key)
+    assert list(real.iterdir()) == []
+
+
+def test_backup_file_command_prints_no_secret_and_fails_readably(tmp_path, monkeypatch, capsys, backup_key):
+    from offsetx_apollo_builder import db_cli
+
+    monkeypatch.setattr(backup, "_write_encrypted_snapshot", _fake_snapshot())
+    monkeypatch.setenv("OFFSETX_BACKUP_KEY", base64.urlsafe_b64encode(backup_key).decode())
+    monkeypatch.delenv("OFFSETX_DATABASE_URL", raising=False)
+    assert db_cli.main(["backup-hosted-file", "--output-dir", str(tmp_path)]) == 2
+    assert "OFFSETX_DATABASE_URL" in capsys.readouterr().err
+    monkeypatch.setenv("OFFSETX_DATABASE_URL", "postgresql://user:hunter2-secret@db.example.com/crm")
+    assert db_cli.main(["backup-hosted-file", "--output-dir", str(tmp_path)]) == 0
+    printed = capsys.readouterr()
+    assert "hunter2-secret" not in printed.out + printed.err
+    assert "SHA-256:" in printed.out and ".offcrm.enc" in printed.out
+
+
+@pytest.mark.skipif(
+    not os.getenv("OFF_CRM_TEST_POSTGRES_URL"),
+    reason="requires disposable PostgreSQL with CREATEDB and pg_dump/pg_restore",
+)
+def test_real_postgres_file_backup_restores_into_an_empty_database(tmp_path, monkeypatch, backup_key):
+    """The nightly drill, end to end through the commands the job runs."""
+    import uuid
+    from urllib.parse import urlsplit, urlunsplit
+    import psycopg
+    from psycopg import sql
+    from offsetx_apollo_builder import db_cli
+    from offsetx_apollo_builder.outreach.engine import OutreachEngine
+    from offsetx_apollo_builder.outreach.models import ContactInput
+
+    url = os.environ["OFF_CRM_TEST_POSTGRES_URL"]
+    parts = urlsplit(url)
+    seed = uuid.uuid4().hex[:12]
+    source_name, destination_name = "file_src_" + seed, "file_dst_" + seed
+
+    def named(database):
+        return urlunsplit((parts.scheme, parts.netloc, "/" + database, parts.query, ""))
+
+    with psycopg.connect(url, autocommit=True) as admin:
+        for name in (source_name, destination_name):
+            admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+    try:
+        engine = OutreachEngine(named(source_name))
+        try:
+            campaign = engine.create_campaign(name="Nightly drill")
+            engine.store.create_manual_campaign_contact(campaign, ContactInput(
+                full_name="Anita Rao", email="anita@example.com", company="Example Exports",
+                category="CBAM"))
+        finally:
+            engine.close()
+        monkeypatch.setenv("OFFSETX_BACKUP_KEY", base64.urlsafe_b64encode(backup_key).decode())
+        monkeypatch.setenv("OFFSETX_DATABASE_URL", named(source_name))
+        out = tmp_path / "artifact"
+        out.mkdir()
+        assert db_cli.main(["backup-hosted-file", "--output-dir", str(out)]) == 0
+        [saved] = list(out.iterdir())
+        assert b"anita@example.com" not in saved.read_bytes()
+        monkeypatch.setenv("OFFSETX_RESTORE_DATABASE_URL", named(destination_name))
+        assert db_cli.main(["restore-hosted", "--file", str(saved), "--yes-empty-target"]) == 0
+        with psycopg.connect(named(destination_name)) as restored:
+            emails = [row[0] for row in restored.execute(
+                "SELECT email FROM contacts").fetchall()]
+        assert emails == ["anita@example.com"]
+    finally:
+        with psycopg.connect(url, autocommit=True) as admin:
+            for name in (source_name, destination_name):
+                admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
+                    sql.Identifier(name)))
+
+
+def test_a_neon_connection_string_is_accepted_for_pg_dump():
+    """Neon's copied URL ends with `sslmode=require&channel_binding=require`;
+    refusing it would fail every nightly run on the real database."""
+    env = backup._pg_environment(
+        "postgresql://owner:pw@ep-x-pooler.eu-central-1.aws.neon.tech/neondb"
+        "?sslmode=require&channel_binding=require"
+    )
+    assert env["PGSSLMODE"] == "require" and env["PGCHANNELBINDING"] == "require"

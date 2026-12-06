@@ -1,3 +1,10 @@
+## 2026-12-05 — S-06.03.04: nightly encrypted backup job (interim, no bucket)
+
+- New `offsetx-db backup-hosted-file --output-dir DIR`: one consistent, encrypted PostgreSQL snapshot written as a new 0600 file, complete or not at all. Restore is the existing `offsetx-db restore-hosted`.
+- `docs/ops/nightly-backup.yml` and `docs/ops/NIGHTLY_BACKUP.md`: a nightly GitHub Actions job that backs up, restores into an empty PostgreSQL 17 and compares every table, then keeps the file 14 days. It is a template for a private repository, because `off_CRM` is public (DD-202).
+- D-581: Neon's `channel_binding=require` URL option is now accepted by the backup.
+- Tests: `tests/test_hosted_backup.py` (+6, including a real PostgreSQL end-to-end drill through the CLI), `tests/test_nightly_backup_workflow.py` (5). No migration, no deployment. Rollback: revert the commit.
+
 ## 2026-12-05 — Q-33 phase 1: money is refused, not rounded; S-06.03.04 started
 
 - D-577 phase 1 (owner chose Q-33 option 1): sales amounts, commission percent and monthly goals with more than 2 decimals are refused with a readable 422 that names the value, instead of being rounded silently. NaN and infinity are refused. The screens already step by 0.01, so normal use is unchanged. Test: `tests/test_sales_tracker.py`, RED 1 failed, GREEN.

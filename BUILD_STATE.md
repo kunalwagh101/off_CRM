@@ -1,3 +1,9 @@
+## 2026-12-05 — nightly backup job built (S-06.03.04, not yet running)
+
+- Hosting: free-tier Neon PostgreSQL for now, no S3 bucket (owner). Interim backup: nightly GitHub Actions job in a private repository (Q-34, DD-202); `off_CRM` is public, so the job must not run here.
+- Built: `offsetx-db backup-hosted-file`, `docs/ops/nightly-backup.yml`, `docs/ops/NIGHTLY_BACKUP.md`; D-581 Neon URL option. Real PostgreSQL 16 drill through the CLI passes locally.
+- Not done: private repository and its two secrets (owner), first real run on GitHub, first backup of the real Neon database, actionlint check (tool install was blocked in this session).
+
 ## 2026-12-05 — local pentest round 2 (no Render)
 
 - Scope: schema-driven fuzz of every POST/PATCH body on a real local uvicorn server with outbound traffic cut, plus drafts, contact import, distribution and provider-profile journeys; full suite also run on local PostgreSQL 16.

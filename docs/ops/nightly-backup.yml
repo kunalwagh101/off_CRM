@@ -1,0 +1,95 @@
+# Nightly encrypted backup of the hosted PostgreSQL (S-06.03.04, Q-34).
+#
+# A TEMPLATE, deliberately not under .github/workflows: `kunalwagh101/off_CRM`
+# is public, and an artifact of a public repository can be downloaded by any
+# GitHub user. Install it only in a PRIVATE repository, as
+# .github/workflows/nightly-backup.yml on that repository's default branch
+# (GitHub runs schedules only from there). Setup: docs/ops/NIGHTLY_BACKUP.md.
+#
+# Each night: dump a consistent snapshot, encrypt it with OFFSETX_BACKUP_KEY,
+# restore it into an empty throwaway database and compare every table's row
+# count, then keep the encrypted file for 14 days. A night that fails is a red
+# run; a backup whose drill failed is still kept, marked "unverified".
+name: nightly-backup
+
+on:
+  schedule:
+    - cron: "17 21 * * *"   # 02:47 India time; off the hour, away from busy minutes
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-backup
+  cancel-in-progress: false   # never kill a backup half way for a newer one
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: backup        # secrets live here; only the owner can change it
+    services:
+      drill:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: drill-only-not-a-secret
+          POSTGRES_DB: drill
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 20
+    env:
+      OFFSETX_DATABASE_URL: ${{ secrets.OFFSETX_DATABASE_URL }}
+      OFFSETX_BACKUP_KEY: ${{ secrets.OFFSETX_BACKUP_KEY }}
+    steps:
+      - name: Stop early if the two secrets are missing
+        run: |
+          if [ -z "$OFFSETX_DATABASE_URL" ] || [ -z "$OFFSETX_BACKUP_KEY" ]; then
+            echo "::error::Set OFFSETX_DATABASE_URL and OFFSETX_BACKUP_KEY in the 'backup' environment (docs/ops/NIGHTLY_BACKUP.md). No backup was made."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          repository: kunalwagh101/off_CRM
+          ref: main              # only owner-promoted code runs next to the secrets
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install off_CRM
+        run: uv sync --extra postgres --locked
+      - name: Install PostgreSQL 17 client (pg_dump must not be older than Neon)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Make the encrypted backup
+        id: backup
+        run: |
+          umask 077
+          mkdir backup
+          uv run offsetx-db backup-hosted-file --output-dir backup
+      - name: Restore it into an empty database and compare every table
+        env:
+          OFFSETX_RESTORE_DATABASE_URL: postgresql://postgres:drill-only-not-a-secret@localhost:5432/drill
+        run: uv run offsetx-db restore-hosted --file backup/*.offcrm.enc --yes-empty-target
+      - name: Keep the verified backup for 14 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: offcrm-backup-${{ github.run_id }}
+          path: backup/*.offcrm.enc
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+      - name: Keep an unverified backup if only the drill failed
+        if: failure() && steps.backup.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: offcrm-backup-UNVERIFIED-${{ github.run_id }}
+          path: backup/*.offcrm.enc
+          retention-days: 14
+          compression-level: 0

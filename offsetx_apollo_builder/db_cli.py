@@ -593,6 +593,26 @@ def _cmd_backup_hosted(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_backup_hosted_file(args: argparse.Namespace) -> int:
+    """Encrypt a consistent PostgreSQL snapshot into a local file (Q-34)."""
+    from .db.hosted_backup import export_to_file
+
+    database_url = os.getenv(DATABASE_URL_ENV, "")
+    if not is_postgres_url(database_url):
+        print(f"Set {DATABASE_URL_ENV} to the source PostgreSQL URL first.", file=sys.stderr)
+        return 2
+    try:
+        output = export_to_file(database_url, Path(args.output_dir))
+    except Exception as exc:  # noqa: BLE001 - operator command needs a trace reference
+        report_failure(exc, operation="offsetx-db.backup-hosted-file")
+        print(failure_message(exc, operation="offsetx-db.backup-hosted-file"), file=sys.stderr)
+        return 2
+    print(f"Encrypted backup written: {output['path']}")
+    print(f"SHA-256: {output['sha256']}; bytes: {output['encrypted_bytes']}; tables: {output['tables']}")
+    print("This file is ciphertext. Keep its separate decryption key safe.")
+    return 0
+
+
 def _cmd_download_hosted(args: argparse.Namespace) -> int:
     from .db.hosted_backup import HostedBackupError, download_ciphertext
 
@@ -772,6 +792,12 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument("--bucket", default="", help="private S3 bucket; else OFFSETX_BACKUP_S3_BUCKET")
     export.add_argument("--prefix", default="", help="S3 key prefix; else OFFSETX_BACKUP_S3_PREFIX")
     export.set_defaults(func=_cmd_backup_hosted)
+    to_file = sub.add_parser(
+        "backup-hosted-file",
+        help="encrypt a consistent snapshot of OFFSETX_DATABASE_URL into a new file",
+    )
+    to_file.add_argument("--output-dir", required=True, help="existing private directory")
+    to_file.set_defaults(func=_cmd_backup_hosted_file)
 
     download = sub.add_parser(
         "download-hosted", help="download and verify ciphertext without decrypting it"

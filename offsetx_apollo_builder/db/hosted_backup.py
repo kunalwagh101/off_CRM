@@ -63,7 +63,7 @@ def _pg_environment(database_url: str) -> dict[str, str]:
     allowed = {
         "sslmode": "PGSSLMODE", "sslrootcert": "PGSSLROOTCERT", "sslcert": "PGSSLCERT",
         "sslkey": "PGSSLKEY", "options": "PGOPTIONS", "connect_timeout": "PGCONNECT_TIMEOUT",
-        "target_session_attrs": "PGTARGETSESSIONATTRS",
+        "target_session_attrs": "PGTARGETSESSIONATTRS", "channel_binding": "PGCHANNELBINDING",
     }
     params = parse_qs(url.query, strict_parsing=True, keep_blank_values=True)
     if any(name not in allowed or len(values) != 1 for name, values in params.items()):
@@ -354,6 +354,40 @@ def export_to_s3(database_url: str, *, bucket: str | None = None, prefix: str | 
                 "encrypted_bytes": temporary.stat().st_size, "tables": len(counts)}
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def export_to_file(database_url: str, output_dir: Path, *, key: bytes | None = None,
+                   maximum_bytes: int = MAX_BACKUP_BYTES) -> dict[str, object]:
+    """Write one encrypted backup into an existing directory (Q-34 interim).
+
+    For a runner whose own storage is the destination, such as a nightly CI
+    job that keeps the file as a private artifact, until the owner has a
+    bucket (Q-29). The file appears complete or not at all: it is written
+    under a temporary name in the same directory and linked to its final
+    name, which never replaces an existing file.
+    """
+    if not (0 < maximum_bytes <= MAX_BACKUP_BYTES):
+        raise HostedBackupError("Invalid backup size limit")
+    directory = Path(output_dir)
+    if directory.is_symlink() or not directory.is_dir():
+        raise HostedBackupError("Choose an existing directory (not a link) for the backup file")
+    secret = key or _backup_key()
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    final = directory / f"{stamp}-{uuid.uuid4().hex}.offcrm.enc"
+    fd, name = tempfile.mkstemp(prefix=".offcrm-partial-", suffix=".tmp", dir=directory)
+    os.close(fd)
+    temporary = Path(name)
+    try:
+        counts = _write_encrypted_snapshot(
+            temporary, database_url, secret, maximum_bytes=maximum_bytes
+        )
+        os.chmod(temporary, 0o600)
+        digest = _sha256(temporary)
+        size = temporary.stat().st_size
+        os.link(temporary, final)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return {"path": str(final), "sha256": digest, "encrypted_bytes": size, "tables": len(counts)}
 
 
 def download_ciphertext(object_key: str, destination: Path, *, bucket: str | None = None,

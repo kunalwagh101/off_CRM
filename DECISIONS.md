@@ -944,3 +944,11 @@ Cost: DNS rebinding is not closed. A name can resolve public when checked and pr
 The call: the API refuses a cap outside 0–200 with a 422 that names the limit. The store keeps its clamp as a second guard for callers that are not the API. The old test now expects the refusal.
 
 Cost: a script that relied on the clamp now gets a 422 and must send a number in range.
+
+### DD-202 — The interim nightly backup runs in a separate private repository · 2026-12-05
+
+The owner chose a nightly GitHub Actions job (Q-34) while no bucket exists (Q-29). The job keeps each encrypted backup as an artifact. `kunalwagh101/off_CRM` is public, and any GitHub user can download a public repository's artifacts. AES-256-GCM makes the file unreadable without the key, but the call is not to publish customer data in any form and wait for the key to stay secret forever.
+
+The call: the job is a template, `docs/ops/nightly-backup.yml`, installed in a private repository holding only that job. It checks out `off_CRM` at `main`, so only owner-promoted code runs next to the secrets. A test fails if it is ever installed under this repository's `.github/workflows`. Each backup is restored into an empty database in the same run and every table count compared before the file is kept.
+
+Cost: one more repository to own, and GitHub holds the database URL and the backup key together, so a takeover of that repository reads every backup. Retention is 14 days, bounded by the free artifact quota. Making `off_CRM` private instead would also work, but would need the owner to promote `develop` to `main` before any schedule runs, and the code repository's collaborators would then reach the secrets' environment.

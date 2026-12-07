@@ -30,6 +30,18 @@ const TIER_WORD: Record<string, string> = {
 
 /** "Sends" on the card: the most any switched-on model is sent (D-179) —
  * "Nothing" when every one of them is blocked (D-188). */
+/** What the Gmail row says. On a hosted install Gmail is local-only (DD-205),
+ * so the row explains that and offers SES instead of a Connect that cannot work. */
+export function gmailState(status: { gmail_configured: boolean; gmail_unavailable?: string; own_email: string }) {
+  if (status.gmail_unavailable) {
+    return { note: status.gmail_unavailable, badge: "Local install only", tone: "neutral", action: "Set up Amazon SES", target: "deliverability" };
+  }
+  if (status.gmail_configured) {
+    return { note: `Connected as ${status.own_email}`, badge: "Connected", tone: "success", action: "Manage", target: "settings" };
+  }
+  return { note: "Not connected — drafts are written to the local outbox instead", badge: "Not connected", tone: "warning", action: "Connect", target: "settings" };
+}
+
 export function sendsWord(row: {
   receives_nothing: boolean;
   sends_nothing?: boolean;
@@ -72,6 +84,7 @@ export default function Connectors() {
 
   const providers = useResource(() => api.get<AIProvidersPayload>("/ai/providers"), []);
   const status = useResource(() => api.get<StatusPayload>("/settings/status"), []);
+  const gmail = gmailState(status.data ?? { gmail_configured: false, own_email: "" });
 
   const grouped = useMemo(() => {
     const rows = providers.data?.providers ?? [];
@@ -280,17 +293,11 @@ export default function Connectors() {
             </span>
             <div className="provider-row-info">
               <strong>Gmail</strong>
-              <small>
-                {status.data?.gmail_configured
-                  ? `Connected as ${status.data.own_email}`
-                  : "Not connected — drafts are written to the local outbox instead"}
-              </small>
+              <small>{gmail.note}</small>
             </div>
-            <Badge tone={status.data?.gmail_configured ? "success" : "warning"}>
-              {status.data?.gmail_configured ? "Connected" : "Not connected"}
-            </Badge>
-            <Button tone="ghost" onClick={() => (window.location.hash = "settings")}>
-              {status.data?.gmail_configured ? "Manage" : "Connect"}
+            <Badge tone={gmail.tone}>{gmail.badge}</Badge>
+            <Button tone="ghost" onClick={() => (window.location.hash = gmail.target)}>
+              {gmail.action}
             </Button>
           </div>
         )}

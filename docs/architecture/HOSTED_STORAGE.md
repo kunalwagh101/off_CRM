@@ -240,7 +240,7 @@ are wiped — so the owner's numbers are still to be taken.
 | Privacy requests | data-subject requests and their artifacts | SQLite file | not decided — `S-06.03.06` |
 | Crawler | the discovery crawler's frontier | SQLite file | not decided — `S-06.03.06` |
 | Prospecting files | who was already contacted or ruled out, rejected matches, and lists waiting to be read | CSV files and folders | not decided — `S-06.03.06` |
-| Gmail link | the Gmail sign-in token, saved again whenever it is refreshed | JSON file | not decided — `S-06.03.06` |
+| Gmail link | the Gmail sign-in token, saved again whenever it is refreshed | JSON file | local installs only: a hosted install refuses to keep or use it (DD-205) |
 | Model scores | the eval tool's scoreboard of how each model did | SQLite file | stays on disk: written by the eval tool, not the app |
 | Provider profiles (old) | profiles saved before Connectors, and their keys | JSON and encrypted files | not moved: `S-06.02.35` decides whether they stay at all |
 | Response cache | answers reused for fact-shaped tasks | SQLite file | stays on disk: a cache, rebuilt by use |

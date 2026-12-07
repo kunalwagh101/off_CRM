@@ -586,6 +586,8 @@ export type SettingsStatus = {
   database_path: string;
   api_token_enabled: boolean;
   gmail_configured: boolean;
+  /** Non-empty on a hosted install: Gmail is local-only there (DD-205). */
+  gmail_unavailable?: string;
   own_email: string;
   local_outbox: string;
   expert_sources: Record<string, number>;

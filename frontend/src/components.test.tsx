@@ -768,3 +768,17 @@ describe("Drafts provider setup (S-06.02.35 / D-532)", () => {
     expect(source).toContain("Retry provider profiles");
   });
 });
+
+describe("Gmail on a hosted install (DD-205)", () => {
+  it("says Gmail is local-only and points to Amazon SES instead of a dead Connect button", async () => {
+    const { gmailState } = await import("./pages/Connectors");
+    const reason = "Gmail works only on a local install.";
+    expect(gmailState({ gmail_configured: false, gmail_unavailable: reason, own_email: "" })).toEqual({
+      note: reason, badge: "Local install only", tone: "neutral", action: "Set up Amazon SES", target: "deliverability",
+    });
+    expect(gmailState({ gmail_configured: true, gmail_unavailable: "", own_email: "me@example.com" })).toEqual({
+      note: "Connected as me@example.com", badge: "Connected", tone: "success", action: "Manage", target: "settings",
+    });
+    expect(gmailState({ gmail_configured: false, own_email: "" }).action).toBe("Connect");
+  });
+});

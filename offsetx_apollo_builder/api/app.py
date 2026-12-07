@@ -496,9 +496,23 @@ def _privacy_subject(body: Any, workspace_id: str) -> SubjectIdentity:
     return SubjectIdentity.from_mapping(payload)
 
 
-def _mail_provider(settings: AppSettings, mode: str, confirmation: str = "") -> Any:
+#: Shown wherever Gmail is asked for on a hosted install (DD-205).
+GMAIL_HOSTED_UNAVAILABLE = (
+    "Gmail works only on a local install. Its token can read your whole inbox, "
+    "so a hosted install never keeps one. Send from this install with Amazon SES "
+    "under Deliverability, or use Gmail from off_CRM on your own computer."
+)
+
+
+def _mail_provider(
+    settings: AppSettings, mode: str, confirmation: str = "", *, hosted: bool = False
+) -> Any:
     if mode == "local":
         return LocalOutboxProvider(settings.data_dir / "mail")
+    if hosted:
+        # Checked before the confirmation and the files, so a hosted install
+        # never opens a token file even if one was put on its disk.
+        raise HTTPException(status_code=409, detail=GMAIL_HOSTED_UNAVAILABLE)
     if confirmation != LIVE_SEND_CONFIRMATION:
         raise HTTPException(
             status_code=400,
@@ -514,6 +528,10 @@ def _mail_provider(settings: AppSettings, mode: str, confirmation: str = "") -> 
         client_secrets_path=settings.gmail_client_secrets,
         token_path=settings.gmail_token,
     )
+
+
+def _hosted_install(request: Request) -> bool:
+    return getattr(request.app.state, "hosted_storage", None) is not None
 
 
 async def _read_upload(
@@ -690,6 +708,16 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
                 )
             from ..db.content_import import check_local_content
             check_local_content(resolved.data_dir)
+            # DD-205: a hosted install never keeps a Gmail token. One found on
+            # its disk is refused, not used and not deleted: the owner decides.
+            if resolved.gmail_token is not None and resolved.gmail_token.exists():
+                raise ValueError(
+                    "A Gmail token (gmail_token.json) is on this hosted install's disk. "
+                    "A hosted install never uses one, because it can read the whole inbox. "
+                    "Move the file to your own computer or delete it, revoke the old access "
+                    "at myaccount.google.com/permissions if you are unsure where copies went, "
+                    "then start again."
+                )
         # The CRM follows the database too, by the rule every hosted store uses
         # (S-06.03.03); a CRM file left from before is the owner's call, as above.
         crm = resolve_database_target(default=resolved.database_path)
@@ -1002,6 +1030,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
                 resolved,
                 mode,
                 LIVE_SEND_CONFIRMATION if authorized else "",
+                hosted=hosted is not None,
             ),
             own_email_factory=lambda: resolved.own_email,
             hosted_storage=hosted,
@@ -1872,13 +1901,14 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             # The CRM's own file; empty when it has none, or for another login.
             "database_path": str(crm_store.path) if crm_store.path and owner else "",
             "api_token_enabled": bool(settings.api_token),
-            "gmail_configured": owner and bool(
+            "gmail_configured": owner and not _hosted_install(request) and bool(
                 settings.gmail_client_secrets
                 and settings.gmail_client_secrets.exists()
                 and settings.gmail_token
                 and settings.gmail_token.exists()
                 and settings.own_email
             ),
+            "gmail_unavailable": GMAIL_HOSTED_UNAVAILABLE if _hosted_install(request) else "",
             "own_email": settings.own_email if owner else "",
             "local_outbox": str(settings.data_dir / "mail" / "outbox") if owner else "",
             "expert_sources": _engine(request).store.expert_source_summary() if owner else {},
@@ -6014,7 +6044,9 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             # The saved replay is checked *before* this function runs.
             # Building an adapter may fail after credentials are rotated, and
             # a completed send must not create a second provider instance.
-            provider = _mail_provider(settings, body.mode, body.confirmation)
+            provider = _mail_provider(
+                settings, body.mode, body.confirmation, hosted=_hosted_install(request)
+            )
             with request.app.state.campaign_locks.hold(campaign_id):
                 return engine.run_due(
                     campaign_id,
@@ -6037,7 +6069,9 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     ) -> dict[str, int]:
         settings = _settings(request)
         if body.mode == "gmail":
-            provider = _mail_provider(settings, body.mode, LIVE_SEND_CONFIRMATION)
+            provider = _mail_provider(
+                settings, body.mode, LIVE_SEND_CONFIRMATION, hosted=_hosted_install(request)
+            )
         else:
             provider = _mail_provider(settings, body.mode)
         with request.app.state.campaign_locks.hold(campaign_id):

@@ -1,3 +1,8 @@
+## 2026-12-07 — S-06.03.06 store 2: Gmail stays on local installs (DD-205)
+
+- A hosted install never keeps or uses a Gmail token, because the token can read the whole inbox. Gmail send and reply sync there answer with a sentence that points to Amazon SES. A hosted start refuses a `gmail_token.json` on its disk and leaves it untouched. The Connectors row says "Local install only" with a "Set up Amazon SES" action. Local installs are unchanged.
+- Tests: `tests/test_hosted_gmail_local_only.py` (4), `frontend/src/components.test.tsx` (+1). No migration; rollback is a revert.
+
 ## 2026-12-06 — S-06.03.06 store 1: sent-mail recall lives in the hosted database
 
 - On a hosted install the sent-mail recall index (redacted sent emails, the "got a reply" flag and the owner's forget choices) is kept in the hosted database, not in a local file wiped on restart. PostgreSQL uses its own full-text search (DD-204); local installs are unchanged.

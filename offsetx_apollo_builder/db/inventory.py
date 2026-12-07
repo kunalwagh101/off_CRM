@@ -142,7 +142,8 @@ STORES: tuple[StoredThing, ...] = (
     ),
     StoredThing(
         "Gmail link", "the Gmail sign-in token, saved again whenever it is refreshed",
-        ("gmail_token.json",), "JSON file", LATER,
+        ("gmail_token.json",), "JSON file",
+        "local installs only: a hosted install refuses to keep or use it (DD-205)",
     ),
     StoredThing(
         "Model scores", "the eval tool's scoreboard of how each model did", ("ai_evals.db*",),

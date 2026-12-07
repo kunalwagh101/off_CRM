@@ -27,6 +27,21 @@ DEFAULT_AUTH_URI = "https://accounts.google.com/o/oauth2/v2/auth"
 DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token"
 
 
+#: Said wherever Gmail is asked for on a hosted install (DD-205).
+GMAIL_HOSTED_UNAVAILABLE = (
+    "Gmail works only on a local install. Its token can read your whole inbox, "
+    "so a hosted install never keeps one. Send from this install with Amazon SES "
+    "under Deliverability, or use Gmail from off_CRM on your own computer."
+)
+
+
+class GmailLocalOnly(RuntimeError):
+    """Gmail was asked for on a hosted install. Never retried: the answer is fixed."""
+
+    def __init__(self) -> None:
+        super().__init__(GMAIL_HOSTED_UNAVAILABLE)
+
+
 class GmailError(RuntimeError):
     pass
 

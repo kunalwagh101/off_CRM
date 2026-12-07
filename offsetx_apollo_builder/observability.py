@@ -247,6 +247,11 @@ def failure_message(
             reason = "Could not connect to the database. Check its availability and connection settings."
         elif "must be a SQLite file path or a postgresql:// URL" in str(exc):
             reason = "The database target must be a SQLite file path or a postgresql:// URL."
+    from .outreach.gmail import GmailLocalOnly
+    if isinstance(exc, GmailLocalOnly):
+        # A fixed owner-facing sentence; the timer would otherwise show only
+        # "The operation failed" on every cycle (D-590).
+        reason = str(exc)
     from .db.hosted import HostedStorageError
     if isinstance(exc, HostedStorageError):
         # These commands are fixed operator choices, never interpolate a path

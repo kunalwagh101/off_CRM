@@ -102,3 +102,88 @@ def test_inventory_and_readiness_say_gmail_is_local_only(tmp_path, hosted):
     settings = _settings(tmp_path, tmp_path / "data", hosted, with_token=False)
     stores = describe_storage_readiness(settings, hosted=True)["stores"]
     assert {"name": "Gmail link", "durability": "not_kept_on_hosted"} in stores
+
+
+# ── cold-review findings: every other door to Gmail on a hosted install ─────
+
+REASON = "Gmail works only on a local install"
+
+
+def _hosted_client(tmp_path, key):
+    settings = _settings(tmp_path, tmp_path / "ephemeral", key, with_token=False)
+    return create_app(settings)
+
+
+def test_hosted_cli_refuses_gmail_send_and_authorize(tmp_path, hosted, monkeypatch):
+    """D-589: the command-line tool sent and authorised Gmail on a hosted install."""
+    from offsetx_apollo_builder import outreach_cli
+    from offsetx_apollo_builder.outreach import gmail
+
+    def must_not_run(*_args, **_kwargs):
+        raise AssertionError("a hosted install opened the Gmail token")
+
+    monkeypatch.setattr(outreach_cli, "GmailMailProvider", must_not_run)
+    monkeypatch.setattr(outreach_cli, "authorize_interactive", must_not_run)
+    monkeypatch.setattr(gmail.GmailTokenStore, "load", must_not_run)
+    token = tmp_path / "laptop" / "token.json"
+    for argv in (
+        ["send", "c1", "--mode", "gmail", "--confirm", "SEND LIVE EMAILS"],
+        ["gmail-authorize", "--token", str(token), "--no-browser"],
+    ):
+        with pytest.raises(SystemExit) as caught:
+            outreach_cli.main(argv)
+        assert REASON in str(caught.value), argv
+    assert not token.exists()
+
+
+def test_hosted_automation_refuses_gmail_mode_with_the_reason(tmp_path, hosted):
+    """D-590: hosted automation saved Gmail mode, then failed every cycle with no reason."""
+    app = _hosted_client(tmp_path, hosted)
+    with TestClient(app, headers={"X-Offsetx-Token": TOKEN}) as client:
+        response = client.patch("/api/v1/automation", json={
+            "enabled": True, "mode": "gmail", "gmail_confirmation": "ENABLE AUTOMATED GMAIL",
+        })
+        assert response.status_code == 409, response.text
+        assert REASON in response.json()["detail"]
+        assert client.get("/api/v1/automation").json()["mode"] == "local"
+        # A Gmail mode saved before this release still runs into the reason.
+        app.state.automation.update(
+            {"enabled": False, "mode": "gmail"}, gmail_confirmation="ENABLE AUTOMATED GMAIL"
+        )
+        app.state.engine.create_campaign(name="Live")
+        run = client.post("/api/v1/automation/run")
+        assert run.status_code == 409, run.text
+        assert REASON in run.json()["detail"]
+        assert REASON in app.state.automation.last_error
+
+
+def test_hosted_gmail_send_retry_gets_the_same_reason(tmp_path, hosted):
+    """D-591: the refusal ran after the idempotency claim, so a retry said 'in progress'."""
+    app = _hosted_client(tmp_path, hosted)
+    with TestClient(app, headers={"X-Offsetx-Token": TOKEN}) as client:
+        for _ in range(2):
+            response = client.post(
+                "/api/v1/campaigns/c1/send",
+                json={"mode": "gmail", "confirmation": "SEND LIVE EMAILS"},
+                headers={"Idempotency-Key": "k1"},
+            )
+            assert response.status_code == 409, response.text
+            assert REASON in response.json()["detail"]
+
+
+def test_hosted_readiness_does_not_ask_to_move_gmail_files_into_the_data_folder(tmp_path, hosted):
+    """D-592: readiness told a hosted owner to put the Gmail token where startup refuses it."""
+    settings = _settings(tmp_path, tmp_path / "data", hosted, with_token=False)
+    body = describe_storage_readiness(settings, hosted=True)
+    assert "local_files_outside_data_root" not in body["production"]["blockers"]
+
+
+def test_hosted_start_names_the_token_file_actually_configured(tmp_path, hosted, monkeypatch):
+    data = tmp_path / "ephemeral"
+    settings = _settings(tmp_path, data, hosted, with_token=False)
+    other = tmp_path / "elsewhere" / "my-gmail.json"
+    other.parent.mkdir()
+    other.write_text("{}", encoding="utf-8")
+    from dataclasses import replace
+    with pytest.raises(ValueError, match="my-gmail.json"):
+        create_app(replace(settings, gmail_token=other))

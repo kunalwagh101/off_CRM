@@ -3,7 +3,8 @@ import { api, idempotencyKey } from "../api";
 import { Badge, Button, Field, Modal, PageHeader, Panel, StatCard, StatePanel } from "../components";
 import { useApp } from "../context";
 import { formatDate, stageLabel, useResource } from "../hooks";
-import type { AutomationStatus, Paginated, QueueItem } from "../types";
+import type { AutomationStatus, Paginated, QueueItem, SettingsStatus } from "../types";
+import { gmailOffered } from "./Connectors";
 import { Loadable, NoCampaign, statusTone } from "./shared";
 
 type SendResult = {
@@ -28,6 +29,8 @@ export default function Queue() {
   const { campaignId, activeCampaign, notify, refreshCampaigns } = useApp();
   const [busy, setBusy] = useState("");
   const [gmailOpen, setGmailOpen] = useState(false);
+  const status = useResource(() => api.get<SettingsStatus>("/settings/status"), []);
+  const offerGmail = gmailOffered(status.data);
   const [page, setPage] = useState(0);
   const [view, setView] = useState<QueueView>("all");
   const queue = useResource(
@@ -94,7 +97,7 @@ export default function Queue() {
         eyebrow={activeCampaign?.name}
         title="Send queue"
         description="Reply sync runs first. Daily caps, working-day timing and atomic send claims are enforced in the backend."
-        actions={<><Badge tone={automation.data?.enabled ? "success" : "neutral"}>{automation.data?.enabled ? `Automation on · ${automation.data.mode}` : "Automation paused"}</Badge><Button tone="ghost" onClick={() => (window.location.hash = "deliverability")}>Bulk delivery</Button><Button tone="secondary" busy={busy === "sync"} onClick={syncReplies}>Sync local replies</Button><Button tone="secondary" busy={busy === "local"} onClick={() => run("local")}>Run local outbox</Button><Button onClick={() => setGmailOpen(true)}>Send with Gmail</Button></>}
+        actions={<><Badge tone={automation.data?.enabled ? "success" : "neutral"}>{automation.data?.enabled ? `Automation on · ${automation.data.mode}` : "Automation paused"}</Badge><Button tone="ghost" onClick={() => (window.location.hash = "deliverability")}>Bulk delivery</Button><Button tone="secondary" busy={busy === "sync"} onClick={syncReplies}>Sync local replies</Button><Button tone="secondary" busy={busy === "local"} onClick={() => run("local")}>Run local outbox</Button>{offerGmail ? <Button onClick={() => setGmailOpen(true)}>Send with Gmail</Button> : null}</>}
       />
       <div className="stats-grid compact-stats">
         <StatCard label="Ready now" value={counts.ready} detail="approved and due; sending checks still apply" accent="green" />

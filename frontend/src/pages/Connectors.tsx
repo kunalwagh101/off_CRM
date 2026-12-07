@@ -42,6 +42,12 @@ export function gmailState(status: { gmail_configured: boolean; gmail_unavailabl
   return { note: "Not connected — drafts are written to the local outbox instead", badge: "Not connected", tone: "warning", action: "Connect", target: "settings" };
 }
 
+/** Whether a screen may offer Gmail send or Gmail automation (D-593). Hidden
+ * until the status has loaded, so a hosted page never shows a Gmail button. */
+export function gmailOffered(status: { gmail_configured: boolean; gmail_unavailable?: string; own_email: string } | null | undefined) {
+  return Boolean(status) && !status?.gmail_unavailable;
+}
+
 export function sendsWord(row: {
   receives_nothing: boolean;
   sends_nothing?: boolean;

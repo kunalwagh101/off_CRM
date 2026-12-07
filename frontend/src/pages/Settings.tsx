@@ -6,6 +6,7 @@ import { useResource } from "../hooks";
 import type { AutomationStatus, MemoryItem, NotionDatabase, NotionExportResult, NotionStatus, Paginated, ProviderCall, ProviderProfile, SettingsStatus } from "../types";
 import LegacyProfiles from "./LegacyProfiles";
 import { Loadable } from "./shared";
+import { gmailOffered, gmailState } from "./Connectors";
 
 type Template = { id: string; name: string; stage: string; route: string; variant_id: string; version_no: number; active: boolean };
 
@@ -336,7 +337,7 @@ export default function Settings() {
             <dl className="definition-list">
               <div><dt>Database</dt><dd><code>{status.data.database_path || status.data.database}</code></dd></div>
               <div><dt>Local outbox</dt><dd><code>{status.data.local_outbox}</code></dd></div>
-              <div><dt>Gmail</dt><dd><Badge tone={status.data.gmail_configured ? "success" : "warning"}>{status.data.gmail_configured ? `Connected as ${status.data.own_email}` : "Not connected"}</Badge></dd></div>
+              <div><dt>Gmail</dt><dd><Badge tone={gmailState(status.data).tone}>{status.data.gmail_unavailable ? gmailState(status.data).badge : status.data.gmail_configured ? `Connected as ${status.data.own_email}` : "Not connected"}</Badge></dd></div>
               <div><dt>Expert library</dt><dd>{Object.values(status.data.expert_sources).reduce((sum, value) => sum + value, 0)} indexed chunks</dd></div>
               <div><dt>Memory</dt><dd>{status.data.memory.approved}/{status.data.memory.total} approved items</dd></div>
             </dl>
@@ -399,13 +400,15 @@ export default function Settings() {
           {automation.loading || automation.error ? <Loadable loading={automation.loading} error={automation.error} /> : automation.data ? (
             <form className="form-stack" onSubmit={saveAutomation}>
               <div className="form-grid">
-                <Field label="Execution mode"><select name="mode" defaultValue={automation.data.mode}><option value="local">Local outbox safe mode</option><option value="gmail">Live Gmail</option></select></Field>
+                <Field label="Execution mode"><select name="mode" defaultValue={automation.data.mode}><option value="local">Local outbox safe mode</option>{gmailOffered(status.data) ? <option value="gmail">Live Gmail</option> : null}</select></Field>
                 <Field label="Check every (seconds)"><input name="interval_seconds" type="number" min="60" max="86400" defaultValue={automation.data.interval_seconds} /></Field>
               </div>
               <Field label="Maximum messages per campaign per cycle"><input name="max_messages_per_campaign" type="number" min="1" max="500" defaultValue={automation.data.max_messages_per_campaign} /></Field>
               <label className="check-line"><input name="enabled" type="checkbox" defaultChecked={automation.data.enabled} /> Enable background automation</label>
               <label className="check-line"><input name="sync_replies_first" type="checkbox" defaultChecked={automation.data.sync_replies_first} /> Check replies before every send cycle</label>
-              <Field label="Live Gmail confirmation" hint="Only needed when first enabling Gmail mode"><input name="gmail_confirmation" placeholder="ENABLE AUTOMATED GMAIL" autoComplete="off" /></Field>
+              {gmailOffered(status.data)
+                ? <Field label="Live Gmail confirmation" hint="Only needed when first enabling Gmail mode"><input name="gmail_confirmation" placeholder="ENABLE AUTOMATED GMAIL" autoComplete="off" /></Field>
+                : status.data?.gmail_unavailable ? <p className="form-note">{status.data.gmail_unavailable}</p> : null}
               {automation.data.last_error ? <p className="error-text">{automation.data.last_error}</p> : null}
               <div className="button-row"><Button type="submit" busy={busy === "automation-save"}>Save automation</Button><Button type="button" tone="secondary" busy={busy === "automation-run"} onClick={runAutomation}>Run one cycle now</Button></div>
             </form>

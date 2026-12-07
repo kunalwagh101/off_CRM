@@ -782,3 +782,12 @@ describe("Gmail on a hosted install (DD-205)", () => {
     expect(gmailState({ gmail_configured: false, own_email: "" }).action).toBe("Connect");
   });
 });
+
+describe("Gmail controls on other screens (D-593)", () => {
+  it("offers Gmail send and Gmail automation only where Gmail can work", async () => {
+    const { gmailOffered } = await import("./pages/Connectors");
+    expect(gmailOffered({ gmail_configured: false, gmail_unavailable: "Gmail works only on a local install.", own_email: "" })).toBe(false);
+    expect(gmailOffered({ gmail_configured: false, gmail_unavailable: "", own_email: "" })).toBe(true);
+    expect(gmailOffered(undefined)).toBe(false);
+  });
+});

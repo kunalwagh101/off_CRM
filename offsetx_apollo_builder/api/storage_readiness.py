@@ -74,12 +74,15 @@ def describe_storage_readiness(settings: AppSettings, *, hosted: bool | None = N
     if crm_outside:
         blockers.append("local_crm_outside_data_root")
         actions.append("Place OFFSETX_OUTREACH_DB under OFFSETX_DATA_DIR.")
+    # On a hosted install Gmail files are refused wherever they are (DD-205),
+    # so asking to move them under the data folder would be wrong advice (D-592).
+    gmail_files = () if hosted else (
+        ("gmail_token", settings.gmail_token),
+        ("gmail_client_secrets", settings.gmail_client_secrets),
+    )
     outside = {
-        name for name, path in (
-            ("exports", settings.export_dir),
-            ("gmail_token", settings.gmail_token),
-            ("gmail_client_secrets", settings.gmail_client_secrets),
-        ) if path is not None and not path.resolve().is_relative_to(root)
+        name for name, path in (("exports", settings.export_dir), *gmail_files)
+        if path is not None and not path.resolve().is_relative_to(root)
     }
     if outside:
         blockers.append("local_files_outside_data_root")

@@ -101,7 +101,12 @@ from ..outreach.relationships import CampaignRelationships, TaskConflictError
 from ..outreach.relationship_ops import RelationshipOperations
 from ..outreach.crm_insights import CRMInsights
 from ..outreach.crm_operations import CRMOperations
-from ..outreach.gmail import GmailMailProvider, LocalOutboxProvider
+from ..outreach.gmail import (
+    GMAIL_HOSTED_UNAVAILABLE,
+    GmailLocalOnly,
+    GmailMailProvider,
+    LocalOutboxProvider,
+)
 from ..outreach.deliverability.events import SnsVerifier
 from ..outreach.deliverability.models import PermanentDeliveryError
 from ..outreach.deliverability.service import EmailDeliveryService
@@ -496,14 +501,6 @@ def _privacy_subject(body: Any, workspace_id: str) -> SubjectIdentity:
     return SubjectIdentity.from_mapping(payload)
 
 
-#: Shown wherever Gmail is asked for on a hosted install (DD-205).
-GMAIL_HOSTED_UNAVAILABLE = (
-    "Gmail works only on a local install. Its token can read your whole inbox, "
-    "so a hosted install never keeps one. Send from this install with Amazon SES "
-    "under Deliverability, or use Gmail from off_CRM on your own computer."
-)
-
-
 def _mail_provider(
     settings: AppSettings, mode: str, confirmation: str = "", *, hosted: bool = False
 ) -> Any:
@@ -512,7 +509,7 @@ def _mail_provider(
     if hosted:
         # Checked before the confirmation and the files, so a hosted install
         # never opens a token file even if one was put on its disk.
-        raise HTTPException(status_code=409, detail=GMAIL_HOSTED_UNAVAILABLE)
+        raise GmailLocalOnly()
     if confirmation != LIVE_SEND_CONFIRMATION:
         raise HTTPException(
             status_code=400,
@@ -712,7 +709,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             # its disk is refused, not used and not deleted: the owner decides.
             if resolved.gmail_token is not None and resolved.gmail_token.exists():
                 raise ValueError(
-                    "A Gmail token (gmail_token.json) is on this hosted install's disk. "
+                    f"A Gmail token ({resolved.gmail_token.name}) is on this hosted install's disk. "
                     "A hosted install never uses one, because it can read the whole inbox. "
                     "Move the file to your own computer or delete it, revoke the old access "
                     "at myaccount.google.com/permissions if you are unsure where copies went, "
@@ -1475,6 +1472,11 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         ).clean:
             message = "The supplied value is invalid for this operation."
         return JSONResponse(status_code=422, content={"detail": message})
+
+    @app.exception_handler(GmailLocalOnly)
+    async def gmail_local_only(_: Request, exc: GmailLocalOnly) -> JSONResponse:
+        # A fixed sentence, not a failure: nothing was tried (DD-205).
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
 
     @app.exception_handler(DatabaseError)
     async def database_unavailable(request: Request, exc: DatabaseError) -> JSONResponse:
@@ -2574,6 +2576,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
 
     @app.patch(f"{API_PREFIX}/automation")
     def update_automation(body: AutomationUpdate, request: Request) -> dict[str, Any]:
+        if body.mode == "gmail" and _hosted_install(request):
+            raise GmailLocalOnly()
         return request.app.state.automation.update(
             body.model_dump(exclude={"gmail_confirmation"}),
             gmail_confirmation=body.gmail_confirmation,
@@ -6039,6 +6043,10 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         settings = _settings(request)
         engine = _engine(request)
+        # Before the idempotency claim: a fixed refusal must not leave a key
+        # that later reads as "in progress" (D-591).
+        if body.mode == "gmail" and _hosted_install(request):
+            raise GmailLocalOnly()
 
         def operation() -> dict[str, Any]:
             # The saved replay is checked *before* this function runs.

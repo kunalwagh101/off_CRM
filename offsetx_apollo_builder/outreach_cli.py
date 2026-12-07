@@ -132,6 +132,15 @@ def main(argv: list[str] | None = None) -> int:
         # Opens nothing, so it needs no lease and answers even during a restore.
         _json({"items": list_campaign_kinds()})
         return 0
+    # DD-205: a hosted install never keeps or uses a Gmail token. The check is
+    # the environment, because this command has no app to ask (D-589).
+    from .db.connection import DATABASE_URL_ENV
+    from .outreach.gmail import GMAIL_HOSTED_UNAVAILABLE
+    wants_gmail = args.command == "gmail-authorize" or (
+        args.command == "send" and getattr(args, "mode", "") == "gmail"
+    )
+    if wants_gmail and os.getenv(DATABASE_URL_ENV, "").strip():
+        raise SystemExit(GMAIL_HOSTED_UNAVAILABLE)
     # A named CRM/token can live under another installation's data root. Its
     # restore lock, not merely cwd's, must be acquired before opening it.
     targets = []

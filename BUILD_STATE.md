@@ -1,3 +1,10 @@
+## 2026-12-07 — S-06.03.06 store 2 of 7: Gmail stays on local installs (DD-205)
+
+- Owner asked for the safest option. The token reads the whole inbox and sends as the owner, so a hosted install never keeps or uses one: web send/sync and automation refuse with an Amazon SES next step (409), the CLI refuses when `OFFSETX_DATABASE_URL` is set, a hosted start refuses a token file without touching it, screens say "Local install only".
+- Cold review found D-589 (CLI still used the token on hosted, high) to D-593; all fixed RED then GREEN.
+- Evidence at `b36ac96`: tests/test_hosted_gmail_local_only.py 9; local full suite with PostgreSQL 16 3938 passed/0 failed; ruff clean; frontend 259 passed, build clean. GitHub Actions run 47744192239 5/5 green: py3.12 3735 passed, PostgreSQL 3858 passed, verifier OK.
+- Not done: 5 stores left (Notion link, privacy requests, crawler, prospecting files, media and outboxes). Gmail on hosted would need a new per-workspace story if ever wanted.
+
 ## 2026-12-06 — S-06.03.06 store 1 of 7: sent-mail recall is hosted
 
 - Built: on a hosted install the recall index (redacted sent mail, reply flag, forget choices) lives in the hosted database. PostgreSQL uses a generated `tsvector` column (DD-204); local installs keep FTS5. Workspace-guarded upsert refuses cross-workspace takeover, also under a real two-instance race. Hosted start refuses an unmigrated `ai_recall.db`; `offsetx-db import-content --kind recall` moves it archive-first.
